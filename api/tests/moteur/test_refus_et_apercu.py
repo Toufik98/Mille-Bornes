@@ -7,13 +7,26 @@ from random import Random
 
 import pytest
 from outils_moteur import (
-    EQUIPAGES, coup, graine, partie_au_hasard, partie_carte_1, sac_commencant_par,
+    EQUIPAGES,
+    coup,
+    graine,
+    partie_au_hasard,
+    partie_carte_1,
+    sac_commencant_par,
     tous_les_trajets,
 )
 
 from app.automate import FACILE, NORMAL, choisir
 from app.moteur import (
-    CoupRefuse, Reglages, apercu, appliquer, confier, empreinte, nouvelle, tirage_automate, vue,
+    CoupRefuse,
+    Reglages,
+    apercu,
+    appliquer,
+    confier,
+    empreinte,
+    nouvelle,
+    tirage_automate,
+    vue,
 )
 from app.moteur.plateau import CASES, NB_CASES, RANG, coder
 

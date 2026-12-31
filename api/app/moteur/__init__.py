@@ -1,8 +1,17 @@
 """Moteur de Skerra : voir partie.py pour les règles."""
 
 from .partie import (
-    CoupRefuse, Etat, appliquer, apercu, confier, coup_par_defaut, empreinte, nouvelle,
-    poses, tirage_automate, vue,
+    CoupRefuse,
+    Etat,
+    apercu,
+    appliquer,
+    confier,
+    coup_par_defaut,
+    empreinte,
+    nouvelle,
+    poses,
+    tirage_automate,
+    vue,
 )
 from .reglages import ARRIVANT, PRESENTS, Reglages, reglages_par_defaut
 

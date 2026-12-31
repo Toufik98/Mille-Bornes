@@ -11,8 +11,25 @@ from hashlib import sha256
 
 from . import chemins
 from .plateau import (
-    BIT_PAIRE, CASES, COMPOSITION, COUT, DISTANCE, ILES, INTERDIT, LIEU, NB_CASES,
-    NB_TUILES, NUMERO, PORT, RANG, RIEN, TYPES, VOISINES, coder, decoder, plus_grand_groupe,
+    BIT_PAIRE,
+    CASES,
+    COMPOSITION,
+    COUT,
+    DISTANCE,
+    ILES,
+    INTERDIT,
+    LIEU,
+    NB_CASES,
+    NB_TUILES,
+    NUMERO,
+    PORT,
+    RANG,
+    RIEN,
+    TYPES,
+    VOISINES,
+    coder,
+    decoder,
+    plus_grand_groupe,
 )
 from .reglages import PRESENTS, Reglages, reglages_par_defaut
 
@@ -346,7 +363,7 @@ def appliquer(etat, coup):
     if etat.gagnants is not None:
         raise CoupRefuse(FINI)
     place, direction, case, trajet = _lire_coup(coup)
-    code, tuiles = _poser(etat, place, direction, case)
+    _, tuiles = _poser(etat, place, direction, case)
     siege = etat.actif
     moi = etat.joueurs[siege]
     pas = _suivre(moi, tuiles, trajet)

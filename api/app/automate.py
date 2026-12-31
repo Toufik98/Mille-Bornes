@@ -13,7 +13,16 @@ partie du plateau améliorée par la sortie de cette case est recalculée.
 
 from .moteur import chemins
 from .moteur.plateau import (
-    BIT_PAIRE, CASES, DISTANCE, LIEU, NB_CASES, NUMERO, RANG, RIEN, SORTIES, coder,
+    BIT_PAIRE,
+    CASES,
+    DISTANCE,
+    LIEU,
+    NB_CASES,
+    NUMERO,
+    RANG,
+    RIEN,
+    SORTIES,
+    coder,
     plus_grand_groupe,
 )
 from .moteur.reglages import PRESENTS
@@ -134,7 +143,7 @@ class Position:
 class Candidat:
     """Un coup étudié ; l'ordre fixe de départage est (rang de pose, cle)."""
 
-    __slots__ = ("note", "pose", "cle", "suite", "pas", "chaine")
+    __slots__ = ("chaine", "cle", "note", "pas", "pose", "suite")
 
     def __init__(self, note, pose, cle, suite, pas, chaine):
         self.note, self.pose, self.cle = note, pose, cle

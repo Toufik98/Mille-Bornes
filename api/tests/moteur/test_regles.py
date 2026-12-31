@@ -4,16 +4,36 @@ from dataclasses import replace
 
 import pytest
 from outils_moteur import (
-    EQUIPAGES, coup, graine, partie_au_hasard, partie_carte_1, sac_commencant_par,
+    EQUIPAGES,
+    coup,
+    graine,
+    partie_au_hasard,
+    partie_carte_1,
+    sac_commencant_par,
     tous_les_trajets,
 )
 
 from app.moteur import (
-    ARRIVANT, Reglages, appliquer, coup_par_defaut, empreinte, nouvelle, poses, vue,
+    ARRIVANT,
+    Reglages,
+    appliquer,
+    coup_par_defaut,
+    empreinte,
+    nouvelle,
+    poses,
+    vue,
 )
 from app.moteur.chemins import compter_trajets
 from app.moteur.plateau import (
-    CASES, COMPOSITION, COUT, DISTANCE, ILES, NB_CASES, PORT, RANG, coder,
+    CASES,
+    COMPOSITION,
+    COUT,
+    DISTANCE,
+    ILES,
+    NB_CASES,
+    PORT,
+    RANG,
+    coder,
 )
 
 COUPS_EXEMPLE = (

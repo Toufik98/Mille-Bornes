@@ -3,7 +3,15 @@
 from random import Random
 
 from app.moteur import appliquer, nouvelle, poses
-from app.moteur.plateau import CASES, COMPOSITION, COUT, DIRECTIONS, INTERDIT, RANG, TYPES
+from app.moteur.plateau import (
+    CASES,
+    COMPOSITION,
+    COUT,
+    DIRECTIONS,
+    INTERDIT,
+    RANG,
+    TYPES,
+)
 
 EQUIPAGES = ("Alizé", "Bora", "Cierzo", "Mistral")
 

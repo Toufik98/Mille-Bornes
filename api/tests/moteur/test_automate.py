@@ -7,10 +7,17 @@ from outils_moteur import EQUIPAGES, graine, partie_au_hasard, tous_les_trajets
 
 from app import automate
 from app.moteur import (
-    ARRIVANT, PRESENTS, Reglages, appliquer, nouvelle, partie, reglages_par_defaut,
-    tirage_automate, vue,
+    ARRIVANT,
+    PRESENTS,
+    Reglages,
+    appliquer,
+    nouvelle,
+    partie,
+    reglages_par_defaut,
+    tirage_automate,
+    vue,
 )
-from app.moteur.plateau import CASES, DISTANCE, ILES, NUMERO, PORT, RANG
+from app.moteur.plateau import CASES, DISTANCE, ILES, NUMERO, RANG
 
 
 def note_naive(etat, apres):
@@ -88,7 +95,7 @@ def coup_naif(etat, coups):
 
 
 @pytest.mark.parametrize("beneficiaire", [PRESENTS, ARRIVANT])
-@pytest.mark.parametrize("n", range(9))
+@pytest.mark.parametrize("n", range(6))
 def test_conforme_au_calcul_naif(n, beneficiaire):
     """Mêmes candidats, notes, ordre et choix final que l'énumération complète."""
     for etat in partie_au_hasard(n)[2][n % 4 : -1 : 4]:

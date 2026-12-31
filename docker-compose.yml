@@ -1,0 +1,36 @@
+# Poste de travail : mêmes services qu'en production, construits ici, derrière un proxy local
+# qui sert le projet à son chemin public. Sans nom de conteneur fixe : test.sh en lance une copie.
+name: skerra
+services:
+  skerra-web:
+    extends: {file: docker-compose.prod.yml, service: skerra-web}
+    container_name: !reset null
+    build: ./web
+    restart: 'no'
+
+  skerra-api:
+    extends: {file: docker-compose.prod.yml, service: skerra-api}
+    container_name: !reset null
+    build: ./api
+    restart: 'no'
+
+  # Étape de test de chaque image, construite par test.sh.
+  test-web:
+    build: {context: ./web, target: test}
+    profiles: [test]
+
+  test-api:
+    build: {context: ./api, target: test}
+    profiles: [test]
+
+  proxy:
+    image: caddy:2-alpine
+    ports: ['127.0.0.1:${PORT:-8080}:8080']
+    volumes: ['./Caddyfile.dev:/etc/caddy/Caddyfile:ro']
+    networks: [edge]
+
+volumes:
+  parties:
+
+networks:
+  edge:

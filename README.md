@@ -1,0 +1,41 @@
+# Skerra
+
+[English](README.en.md)
+
+Projet de jeu de plateau au tour par tour, dans le navigateur. **En développement** : rien n'est encore en ligne.
+
+## Démarrer
+
+Prérequis : Docker avec Compose.
+
+```sh
+cp .env.example .env
+docker compose up -d --build --wait
+```
+
+Ouvrir http://localhost:8080/projects/skerra/. Arrêter : `docker compose down`, avec `--volumes` pour effacer aussi
+les parties. En cas de problème : `docker compose ps`, puis `docker compose logs`.
+
+## Tester
+
+`./test.sh` construit les images, lance leurs tests puis essaie une copie de l'ensemble, sans toucher à l'instance
+lancée ni à ses données. `./scan.sh` cherche ensuite des secrets et des failles connues. La CI lance les deux.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  V[Navigateur] --> P[Caddy]
+  P -->|/projects/skerra/| W[skerra-web : page]
+  P -->|/projects/skerra/api/, WebSocket compris| A[skerra-api : FastAPI, un seul processus]
+  A --> D[(parties : SQLite)]
+```
+
+`/projects/skerra/health` donne l'état et la version, `/projects/skerra/api/openapi.json` le schéma de l'API.
+
+## Deux générations
+
+- **Skerra** (`api/`, `web/`) : le jeu en développement, avec ses propres règles.
+- **Mille Bornes, 2023** (`ancien/`) : une ébauche, gardée telle quelle. Ses routes répondent un message fixe et la page
+  n'a qu'un bouton : le jeu n'y est pas programmé, même si [son README](ancien/README.md) l'annonce. Skerra n'en
+  reprend rien.

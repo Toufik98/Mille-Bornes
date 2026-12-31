@@ -1,0 +1,25 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+	header Cache-Control no-cache
+
+	handle /health {
+		header Content-Type application/json
+		respond `{"status":"ok","version":"{$APP_VERSION:dev}","data":null}`
+	}
+	# Un lien profond sert la page ; un fichier absent reste une erreur 404.
+	@page not path *.*
+	handle @page {
+		try_files {path} {path}/index.html /index.html
+		file_server
+	}
+	handle {
+		file_server
+	}
+}

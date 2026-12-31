@@ -1,0 +1,69 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.sha }}
+
+jobs:
+  # Contribution : aucun droit d'écriture, aucun secret.
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./test.sh
+      - run: ./scan.sh
+
+  # Fusion sur main : les images testées ici sont celles qui sont publiées.
+  publish:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./test.sh
+      - run: ./scan.sh
+      - name: Publier les images
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # Le premier envoi vers un paquet neuf peut être refusé : un second essai.
+          for file in */Dockerfile; do image="ghcr.io/toufik98/skerra-${file%/*}:$TAG"; docker push "$image" || { sleep 20; docker push "$image"; }; done
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Déployer
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" >~/.ssh/deploy)
+          printf '%s\n' "$KNOWN_HOSTS" >~/.ssh/known_hosts
+          { printf '%s\n' "$GHCR_TOKEN"; tar -cz docker-compose.prod.yml; } |
+            ssh -i ~/.ssh/deploy -o BatchMode=yes -o ServerAliveInterval=30 deploy@207.180.242.202 "$GITHUB_SHA"
+      - name: Vérifier la version en ligne
+        run: curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors https://tferhat.com/projects/skerra/health | grep -F "$GITHUB_SHA"

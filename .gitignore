@@ -25,3 +25,8 @@ __pycache__/
 *.db
 *.db3
 *.sqlitedb
+
+# Local settings and tool caches
+.env
+.pytest_cache/
+.ruff_cache/

@@ -11,6 +11,7 @@ RUN install -d -o 10001 -g 10001 /data
 FROM base AS test
 COPY requirements-dev.txt .
 RUN pip install --no-cache-dir --require-hashes -r requirements-dev.txt
+COPY outils outils
 COPY tests tests
 RUN ruff check . && python -m pytest -q -p no:cacheprovider
 

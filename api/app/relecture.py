@@ -9,11 +9,15 @@ class RelectureIncoherente(Exception):
     """Le journal ne redonne pas la partie : il ne faut ni la montrer ni la continuer."""
 
 
+class ReglesChangees(RelectureIncoherente):
+    """Partie jouée avec une autre version des règles : ce serveur ne sait plus la rejouer."""
+
+
 def rejouer(dossier, etape=None):
     """État final du journal. `etape(etat, evenements, coup)` est appelée au départ et à chaque coup."""
     salon = dossier.salon
     if salon["regles"] != REGLES:
-        raise RelectureIncoherente(f"règles {salon['regles']}, ce serveur connaît {REGLES}")
+        raise ReglesChangees(f"règles {salon['regles']}, ce serveur connaît {REGLES}")
     try:
         etat = nouvelle(
             salon["graine"], [s["equipage"] for s in dossier.sieges],

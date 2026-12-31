@@ -34,7 +34,8 @@ Tous les refus ont la même forme ; `code` est stable, `message` peut changer :
 | 409 | `complet`, `deja_lance`, `equipage_pris` (avec `libres`), `trop_peu` |
 | 413, 422 | `trop_gros`, `invalide` (avec `champs`) |
 | 429 | `debit` (avec l'en-tête `Retry-After`) |
-| 500 | `relecture_incoherente`, `partie_illisible` |
+| 410 | `partie_illisible` : les règles ont changé depuis cette partie, ou son journal est abîmé |
+| 500 | `relecture_incoherente` |
 | 503 | `panne` (rien n'est enregistré, recommencer), `sature` |
 
 ## La partie (WebSocket)
@@ -92,11 +93,12 @@ La graine n'apparaît que dans l'état final. Ni l'ordre du sac ni l'empreinte n
 | `panne` | Écriture impossible : le coup n'a pas compté. |
 | `inconnu` | Code ou jeton inconnu, sans dire lequel. |
 | `sature` | Trop de connexions ou de parties. |
-| `partie_illisible` | Le journal de cette partie est abîmé. |
+| `partie_illisible` | Les règles ont changé depuis cette partie, ou son journal est abîmé. |
 
 | Fermeture | Sens | Se reconnecter ? |
 |---|---|---|
-| 1008 | Entrée refusée ou trop tardive, ou débit dépassé trop longtemps | non |
+| 1008 | Entrée refusée, ou débit dépassé trop longtemps | non |
+| 1008, raison `entree` | Pas de message `entrer` à temps (page lente) | oui |
 | 1009 | Message de plus de 4096 octets | non |
 | 1013 | Serveur plein ou en panne | plus tard |
 | 4001 | La même place est ouverte dans une autre page | non |
@@ -108,6 +110,12 @@ En salon, un tour dure 60 s, que le joueur soit connecté ou non ; ensuite, un c
 suite, l'automate Normal prend le siège jusqu'à ce que la personne entre, envoie `reprendre` ou joue. Elle a alors
 60 s entières et le compte repart de zéro. Il n'y a pas de délai en solo. Quand plus personne n'est connecté, la partie
 s'arrête ; elle reprend, avec 60 s entières, au premier retour, même après un redémarrage du serveur.
+
+## Changement de règles
+
+Chaque partie garde la version des règles avec laquelle elle a commencé, et le serveur ne connaît que la version
+courante. Un changement ferme donc les parties en cours et rend les anciennes relectures illisibles : les deux
+répondent `partie_illisible`.
 
 ## Limites
 

@@ -304,6 +304,24 @@ def test_relecture_abimee(serveur):
     assert serveur.http.get(adresse).status_code == 500
 
 
+def test_partie_d_anciennes_regles(serveur):
+    """Après un changement de règles : la page doit pouvoir le dire, pour une relecture comme en jeu."""
+    code, jetons = serveur.salon()
+    clients = entrer(serveur, code, jetons)
+    while clients[0].etat["vue"]["fin"] is None:
+        tour(clients)
+    en_cours, jetons_en_cours = serveur.salon()
+    base = serveur.base()
+    base.execute("UPDATE salons SET regles = regles - 1")
+    base.close()
+    reponse = serveur.http.get(f"/api/v1/relectures/{clients[0].etat['relecture']}")
+    assert (reponse.status_code, reponse.json()["detail"]["code"]) == (410, "partie_illisible")
+    page = Client(serveur, en_cours, jetons_en_cours[0], entrer=False)
+    page.envoyer(type="entrer", jeton=jetons_en_cours[0])
+    assert page.recevoir()["code"] == "partie_illisible"
+    assert page.fermeture() == 1008
+
+
 def test_relecture_absente_avant_la_fin(serveur):
     entrer(serveur, *serveur.salon())
     (identifiant,), = serveur.lire("SELECT relecture FROM salons")

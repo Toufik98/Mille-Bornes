@@ -28,7 +28,7 @@ STATUTS = {
     "invalide": (422, "Demande mal formée."),
     "debit": (429, "Trop de demandes depuis cette adresse."),
     "relecture_incoherente": (500, "Le journal de cette partie ne redonne pas son résultat."),
-    "partie_illisible": (500, "Le journal de cette partie est abîmé."),
+    "partie_illisible": (410, "Les règles ont changé depuis cette partie, ou son journal est abîmé."),
     "panne": (503, "Rien n'a été enregistré ; recommencer avec la même demande."),
     "sature": (503, "Le serveur est plein ; réessayer plus tard."),
 }
@@ -177,8 +177,9 @@ async def lancer(code: str, demande: DemandeLancement, requete: Request) -> Plac
 
 @router.get(
     "/relectures/{identifiant}",
-    responses={s: r for s, r in refus_possibles("inconnu", "relecture_incoherente", "panne").items()
-               if s in (404, 429, 500, 503)},
+    responses={s: r for s, r in refus_possibles(
+        "inconnu", "partie_illisible", "relecture_incoherente", "panne").items()
+               if s in (404, 410, 429, 500, 503)},
 )
 async def relire(identifiant: str, requete: Request, reponse: Response) -> dict:
     """Partie finie, rejouée depuis son journal : départ, puis événements et vue après chaque coup."""

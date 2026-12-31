@@ -29,7 +29,7 @@ from .moteur import (
     tirage_automate,
     vue,
 )
-from .relecture import REGLES, RelectureIncoherente, rejouer, revoir
+from .relecture import REGLES, ReglesChangees, RelectureIncoherente, rejouer, revoir
 
 logger = logging.getLogger("skerra")
 
@@ -571,6 +571,8 @@ class Salons:
             raise Refus("inconnu")
         try:
             return await self.calculer(revoir, dossier, self.limites.finie_s)
+        except ReglesChangees as erreur:
+            raise Refus("partie_illisible") from erreur
         except RelectureIncoherente as erreur:
             logger.error("relecture de la partie %s : %s", dossier.salon["id"], erreur)
             raise Refus("relecture_incoherente") from erreur

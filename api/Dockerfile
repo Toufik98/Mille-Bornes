@@ -17,4 +17,5 @@ RUN ruff check . && python -m pytest -q -p no:cacheprovider
 FROM base
 USER 10001
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log", "--timeout-graceful-shutdown", "5"]
+# Options d'uvicorn : OPTIONS dans app/main.py, partagées avec les essais.
+CMD ["python", "-m", "app.main"]

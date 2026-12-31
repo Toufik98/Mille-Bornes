@@ -62,7 +62,9 @@ class Serveur:
     def arreter(self):
         if self.processus.is_alive():
             self.processus.terminate()
-            self.processus.join(20)
+            self.processus.join(5)
+            self.processus.kill()  # sans effet s'il s'est arrêté
+            self.processus.join()
         self.http.close()
 
     def base(self):

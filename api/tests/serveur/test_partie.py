@@ -1,5 +1,7 @@
 """Parties entières, coupures et répétitions, sur un vrai serveur uvicorn."""
 import json
+import shutil
+import sqlite3
 import threading
 
 import pytest
@@ -255,9 +257,34 @@ def test_ecriture_en_echec(lancer):
     tour(clients)
 
 
+def test_restauration_d_une_sauvegarde(serveur, lancer):
+    """Copie faite en pleine partie, comme la sauvegarde de nuit, puis reprise sur un autre serveur."""
+    code, jetons = serveur.salon()
+    clients = entrer(serveur, code, jetons)
+    for _ in range(4):
+        tour(clients)
+    avant = clients[0].etat
+    source, copie = serveur.base(), sqlite3.connect(serveur.dossier / "copie.sqlite3")
+    source.backup(copie)
+    source.close()
+    copie.close()
+    tour(clients)  # joué après la copie : absent de la restauration
+
+    autre = lancer()
+    autre.arreter()
+    for reste in autre.dossier.glob("skerra.sqlite3*"):  # -wal et -shm compris
+        reste.unlink()
+    shutil.copy(serveur.dossier / "copie.sqlite3", autre.dossier / "skerra.sqlite3")
+    autre.demarrer()
+    clients = entrer(autre, code, jetons)
+    assert (clients[0].etat["seq"], clients[0].etat["vue"]) == (4, avant["vue"])
+    while clients[0].etat["vue"]["fin"] is None:
+        tour(clients)
+    assert autre.http.get(f"/api/v1/relectures/{clients[0].etat['relecture']}").status_code == 200
+
+
 def test_relecture_abimee(serveur):
     clients = entrer(serveur, *serveur.salon())
-    adresse = None
     while clients[0].etat["vue"]["fin"] is None:
         tour(clients)
     adresse = f"/api/v1/relectures/{clients[0].etat['relecture']}"

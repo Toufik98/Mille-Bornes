@@ -196,7 +196,6 @@ CHAMPS = {
 }
 JETON = re.compile(r"[0-9a-f]{32}")
 COUP_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
-MAL_FORME = Refus("illegal", motif="mal_forme")
 
 
 def lire_message(texte):
@@ -216,6 +215,10 @@ def lire_message(texte):
         if champ in m and not (isinstance(m[champ], str) and forme.fullmatch(m[champ])):
             return None
     return m
+
+
+def mal_forme():
+    return Refus("illegal", motif="mal_forme")
 
 
 class Connexion:
@@ -305,7 +308,7 @@ async def jouer(ws, code, connexion, visiteur):
         return
     message = lire_message(premier)
     if message is None or message["type"] != "entrer":
-        raise MAL_FORME
+        raise mal_forme()
     try:
         async with salons.ouvrir(code) as salon:
             rang = salon.rang(message["jeton"])
@@ -354,4 +357,4 @@ async def ecouter(salon, rang, connexion, limites):
         elif genre == "reprendre":
             await salon.reprendre(rang, connexion)
         else:
-            connexion.refuser(MAL_FORME)
+            connexion.refuser(mal_forme())

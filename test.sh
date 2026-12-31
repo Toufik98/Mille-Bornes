@@ -4,7 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export TAG=${TAG:-dev} COMPOSE_PROJECT_NAME=skerra-test PORT=0
-trap 'docker compose --profile jobs --profile test down --volumes --rmi local' EXIT
+# Les images livrées restent, pour scan.sh et la publication : « --rmi local » les retirerait aussi.
+nettoyer() {
+  docker compose --profile jobs --profile test down --volumes
+  docker image rm --no-prune "$COMPOSE_PROJECT_NAME-test-api" "$COMPOSE_PROJECT_NAME-test-web" || true
+}
+trap nettoyer EXIT
 docker compose --profile test build
 docker compose up -d --wait
 address=$(docker compose port proxy 8080)
@@ -15,10 +20,71 @@ get /un/lien/profond | grep -q '<base href="/projects/skerra/">'
 get /health | grep -q "\"version\":\"$TAG\""
 if get /absent.js 2>/dev/null; then echo "Un fichier absent doit répondre 404" >&2; exit 1; fi
 get /api/openapi.json | grep -q '"openapi"'
-# À travers le proxy, au chemin public.
-docker compose exec -T skerra-api python -c '
+# À travers le proxy, au chemin public : une partie solo survit à l'arrêt brutal du serveur.
+jouer() {
+  docker compose exec -T skerra-api python - "$@" <<'PYTHON'
+import json
+import sys
+import urllib.request
+
+from app.automate import choisir
+from app.moteur import Reglages
 from websockets.sync.client import connect
-with connect("ws://proxy:8080/projects/skerra/api/v1/ws") as ws:
-    assert "presents" in ws.recv()
-    ws.send("bonjour")
-    assert "bonjour" in ws.recv()'
+
+BASE, JETON = "proxy:8080/projects/skerra/api/v1", "0123456789abcdef" * 2
+if len(sys.argv) == 1:
+    demande = urllib.request.Request(
+        f"http://{BASE}/salons", json.dumps({"mode": "solo", "jeton": JETON}).encode(),
+        {"Content-Type": "application/json", "Origin": "http://proxy:8080"})
+    code, attendu = json.load(urllib.request.urlopen(demande))["code"], 0
+else:
+    code, attendu = sys.argv[1], int(sys.argv[2])
+with connect(f"ws://{BASE}/salons/{code}/ws", origin="http://proxy:8080") as ws:
+    def etat(seq):
+        while (m := json.loads(ws.recv(timeout=15)))["type"] != "etat" or m["seq"] < seq:
+            assert m["type"] != "refus", m
+        return m
+
+    ws.send(json.dumps({"v": 1, "type": "entrer", "jeton": JETON}))
+    m = etat(attendu)
+    while m["vue"]["actif"] != m["siege"]:
+        m = etat(m["seq"] + 1)
+    regles = Reglages(**{c: v for c, v in m["regles"].items() if c != "version"})
+    ws.send(json.dumps({"v": 1, "type": "coup", "coup_id": f"essai-{m['seq']}", "seq": m["seq"],
+                        "coup": choisir(m["vue"], regles)}))
+    print(code, etat(m["seq"] + 1)["seq"])
+PYTHON
+}
+reprise=$(jouer)
+docker compose kill -s KILL skerra-api
+docker compose up -d --wait
+# shellcheck disable=SC2086 # deux mots : le code du salon et le nombre de coups joués
+jouer $reprise >/dev/null
+
+# Adresse du visiteur derrière Caddy : un en-tête falsifié ne change pas de compte (10 salons
+# par heure), alors qu'un autre conteneur, donc une autre adresse, a encore le sien.
+docker compose exec -T skerra-api python - <<'PYTHON'
+import json
+import urllib.error
+import urllib.request
+
+statuts = []
+for i in range(11):
+    demande = urllib.request.Request(
+        "http://proxy:8080/projects/skerra/api/v1/salons",
+        json.dumps({"mode": "salon", "jeton": f"{i:032x}"}).encode(),
+        {"Content-Type": "application/json", "X-Forwarded-For": f"203.0.113.{i}"})
+    try:
+        statuts.append(urllib.request.urlopen(demande).status)
+    except urllib.error.HTTPError as erreur:
+        statuts.append(erreur.code)
+assert statuts == [201] * 10 + [429], statuts
+PYTHON
+docker compose exec -T skerra-web wget -q -O - --header 'Content-Type: application/json' \
+  --post-data '{"mode":"salon","jeton":"ffffffffffffffffffffffffffffffff"}' \
+  http://proxy:8080/projects/skerra/api/v1/salons | grep -q '"code"'
+
+# Rien à dire en marche normale : ni adresse, ni code de salon, ni erreur.
+if docker compose logs --no-log-prefix skerra-api | grep .; then
+  echo "Le serveur a écrit dans son journal" >&2; exit 1
+fi

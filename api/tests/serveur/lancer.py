@@ -29,6 +29,18 @@ def bloquer(dossier, moment):
     journal.Journal._valider = valider
 
 
+def trainer(dossier, secondes):
+    """Validation lente quand le fichier « lent » existe, comme sur un disque chargé."""
+    ordinaire = journal.Journal._valider
+
+    def valider(self):
+        if (dossier / "lent").exists():
+            time.sleep(secondes)
+        ordinaire(self)
+
+    journal.Journal._valider = valider
+
+
 def ralentir(dossier, secondes):
     choisir = salons.choisir
 
@@ -47,6 +59,8 @@ def servir(dossier, port, limites, essai):
     os.dup2(trace, 2)
     if "bloquer" in essai:
         bloquer(Path(dossier), essai["bloquer"])
+    if "ecriture_lente" in essai:
+        trainer(Path(dossier), essai["ecriture_lente"])
     if "automate_lent" in essai:
         ralentir(Path(dossier), essai["automate_lent"])
     uvicorn.run(creer(dossier, Limites(**limites)), **(OPTIONS | {"host": "127.0.0.1", "port": port}))

@@ -57,7 +57,7 @@ def test_un_coup_joue_remet_le_compte_a_zero(lancer):
 
 def test_retour_pendant_le_calcul_de_l_automate(lancer):
     """La place est rendue avant que l'automate réponde : son coup est écarté."""
-    serveur = lancer({"tour_s": 0.4}, automate_lent=1.0)
+    serveur = lancer({"tour_s": 1.5}, automate_lent=0.8)
     code, jetons, a, b, _ = partie_ou_b_dort(serveur)
     jeton_b = jetons[b.salon["rang"]]
     b.fermer()
@@ -66,12 +66,51 @@ def test_retour_pendant_le_calcul_de_l_automate(lancer):
     seq = a.etat["seq"] + 1
     b = Client(serveur, code, jeton_b)
     b.attendre_seq(seq)
-    assert b.etat["seq"] == seq
     assert not b.etat["vue"]["joueurs"][1]["automate"]
+    assert b.etat["echeance"] > 1000  # un délai entier pour qui revient
+    time.sleep(1)  # l'automate a fini son calcul
+    assert serveur.lire("SELECT origine FROM coups WHERE seq = ?", seq) == []
     b.jouer()
     assert b.attendre_seq(seq + 1)["origine"] == "joueur"
-    time.sleep(1.2)  # l'automate a fini son calcul
-    assert serveur.lire("SELECT origine FROM coups WHERE seq = ?", seq) == [("joueur",)]
+
+
+def test_delai_depasse_pendant_une_ecriture(lancer):
+    """Le coup de la personne s'écrit quand son délai expire : il compte, et lui seul."""
+    serveur = lancer({"tour_s": 1}, ecriture_lente=1.2)
+    clients = entrer(serveur, *serveur.salon())
+    (serveur.dossier / "lent").touch()
+    clients[0].jouer()
+    time.sleep(0.6)
+    (serveur.dossier / "lent").unlink()
+    assert clients[1].attendre_seq(1)["origine"] == "joueur"
+    assert clients[1].attendre_seq(2)["origine"] == "defaut"  # tour suivant, personne ne joue
+    assert serveur.lire("SELECT seq, siege, origine FROM coups WHERE seq < 2") == [
+        (0, 0, "joueur"), (1, 1, "defaut")]
+    assert "écriture impossible" not in serveur.trace.read_text()
+
+
+def test_coup_du_serveur_qui_ne_s_ecrit_pas(lancer):
+    """Base tenue par un autre programme quand le délai expire : nouvel essai, puis la partie continue."""
+    serveur = lancer({"tour_s": 0.5, "attente_base_ms": 100, "nouvel_essai_s": 0.3})
+    a, _ = entrer(serveur, *serveur.salon())
+    verrou = serveur.base()
+    verrou.execute("BEGIN IMMEDIATE")
+    assert a.rien(1.2)
+    assert "écriture impossible" in serveur.trace.read_text()
+    verrou.execute("ROLLBACK")
+    verrou.close()
+    assert a.attendre_seq(1, delai=3)["origine"] == "defaut"
+
+
+def test_tous_partis_pendant_le_calcul(lancer):
+    serveur = lancer({"tour_s": 0.4}, automate_lent=0.8)
+    _, _, a, b, _ = partie_ou_b_dort(serveur)
+    a.jouer()
+    attendre_fichier(serveur.dossier / "calcul")
+    a.fermer()
+    b.fermer()
+    time.sleep(1.2)
+    assert serveur.lire("SELECT count(*) FROM coups WHERE origine = 'automate'") == [(0,)]
 
 
 def test_retour_juste_apres_l_automate(lancer):

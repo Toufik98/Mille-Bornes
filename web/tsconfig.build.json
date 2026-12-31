@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {"noEmit": false, "types": [], "rootDir": "src", "removeComments": true},
+  "include": [],
+  "files": ["src/main.ts"]
+}

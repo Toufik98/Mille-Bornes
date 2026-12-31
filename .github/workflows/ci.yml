@@ -18,7 +18,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: ./test.sh
+      - uses: actions/setup-node@v4
+        with: {node-version: 26}
+      - run: cd web && npm ci && npx playwright install --with-deps chromium
+      - run: E2E=1 ./test.sh
       - run: ./scan.sh
 
   # Fusion sur main : les images testées ici sont celles qui sont publiées.
@@ -31,7 +34,10 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
-      - run: ./test.sh
+      - uses: actions/setup-node@v4
+        with: {node-version: 26}
+      - run: cd web && npm ci && npx playwright install --with-deps chromium
+      - run: E2E=1 ./test.sh
       - run: ./scan.sh
       - name: Publier les images
         env:

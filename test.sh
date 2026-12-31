@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests de chaque image, puis essai de l'ensemble. Identique sur le poste et en CI.
+# Tests de chaque image, puis essai de l'ensemble. E2E=1 ajoute les navigateurs (npm ci dans web/ d'abord). Identique sur le poste et en CI.
 # Projet Compose séparé et port libre : l'instance locale et ses données ne bougent pas.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -60,6 +60,15 @@ docker compose kill -s KILL skerra-api
 docker compose up -d --wait
 # shellcheck disable=SC2086 # deux mots : le code du salon et le nombre de coups joués
 jouer $reprise >/dev/null
+
+# Deux navigateurs, dont une partie où l'API est tuée puis relancée.
+if [ -n "${E2E:-}" ]; then
+  export ADRESSE=$address
+  export REDEMARRER="docker compose -f $PWD/docker-compose.yml kill -s KILL skerra-api && docker compose -f $PWD/docker-compose.yml up -d --no-build --wait skerra-api"
+  (cd web && npx playwright test --workers=2)
+else
+  echo "NON VÉRIFIÉ ici : la page dans un navigateur (E2E=1 ./test.sh)"
+fi
 
 # Adresse du visiteur derrière Caddy : un en-tête falsifié ne change pas de compte (10 salons
 # par heure), alors qu'un autre conteneur, donc une autre adresse, a encore le sien.

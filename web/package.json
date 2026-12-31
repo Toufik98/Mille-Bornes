@@ -1,0 +1,17 @@
+{
+  "name": "skerra-web",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "check": "tsc",
+    "test": "node --test 'tests/*.test.ts'",
+    "build": "tsc -p tsconfig.build.json --outDir dist/app && node build.ts",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

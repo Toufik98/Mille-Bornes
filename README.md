@@ -19,7 +19,9 @@ les parties. En cas de problème : `docker compose ps`, puis `docker compose log
 ## Tester
 
 `./test.sh` construit les images, lance leurs tests puis essaie une copie de l'ensemble, sans toucher à l'instance
-lancée ni à ses données. `./scan.sh` cherche ensuite des secrets et des failles connues. La CI lance les deux.
+lancée ni à ses données. `E2E=1 ./test.sh` y ajoute les essais dans deux navigateurs, après `npm ci` et
+`npx playwright install chromium` dans `web/`. `./scan.sh` cherche ensuite des secrets et des failles connues. La CI
+lance tout.
 
 ## Architecture
 
@@ -31,7 +33,9 @@ flowchart LR
   A --> D[(parties : SQLite)]
 ```
 
-`/projects/skerra/health` donne l'état et la version, `/projects/skerra/api/openapi.json` le schéma de l'API.
+`/projects/skerra/health` donne l'état et la version, `/projects/skerra/api/openapi.json` le schéma de l'API ;
+[docs/api.md](docs/api.md) décrit la partie. La page (`web/src/`) est en TypeScript, sans framework ; toute vue du
+plateau suit l'interface de `web/src/vue.ts`.
 
 ## Deux générations
 

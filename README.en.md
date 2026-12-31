@@ -19,12 +19,16 @@ If something fails: `docker compose ps`, then `docker compose logs`.
 ## Test
 
 `./test.sh` builds the images, runs their tests, then tries a separate copy of the application; your running instance
-and its data are left alone. `./scan.sh` then looks for secrets and known vulnerabilities. CI runs both.
+and its data are left alone. `E2E=1 ./test.sh` adds the tests in two browsers, after `npm ci` and
+`npx playwright install chromium` in `web/`. `./scan.sh` then looks for secrets and known vulnerabilities. CI runs
+everything.
 
 ## Architecture
 
 See the diagram in [README.md](README.md). `/projects/skerra/health` reports status and version,
-`/projects/skerra/api/openapi.json` describes the API.
+`/projects/skerra/api/openapi.json` describes the API;
+[docs/api.md](docs/api.md) (in French) covers the game itself. The page (`web/src/`) is TypeScript without a framework;
+every board view follows the interface in `web/src/vue.ts`.
 
 ## Two generations
 

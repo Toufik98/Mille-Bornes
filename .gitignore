@@ -30,3 +30,7 @@ __pycache__/
 .env
 .pytest_cache/
 .ruff_cache/
+
+# Page construite et essais navigateur
+/web/dist/
+/web/test-results/

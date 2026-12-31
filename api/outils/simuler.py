@@ -309,6 +309,8 @@ def lister(cas, nom_reglages):
             resultat.append(("normal", "facile"))
         elif nom == "temoin":
             resultat.append(("temoin", "normal"))
+        elif nom == "temoins":
+            resultat += [("temoin", "temoin"), ("temoin", "econome"), ("temoin", "pionnier")]
         elif nom == "variante":
             resultat.append(("normal", "facile_varie"))
         elif nom == "strategies":
@@ -470,7 +472,7 @@ def principal():
     c = commandes.add_parser("jouer", help="joue ou reprend des parties")
     c.add_argument("--dossier", required=True)
     c.add_argument("--reglages", default="actuel", help="noms séparés par des virgules")
-    c.add_argument("--cas", default="places", help="places, places2 à 4, faciles2 à 4, varies2 à 4, niveaux, variante, temoin, strategies")
+    c.add_argument("--cas", default="places", help="places, places2 à 4, faciles2 à 4, varies2 à 4, niveaux, variante, temoin, temoins, strategies")
     c.add_argument("--parties", type=int, default=400)
     c.add_argument("--premier", type=int, default=0, help="première graine")
     c.add_argument("--duree", type=int, default=480, help="secondes, au plus")

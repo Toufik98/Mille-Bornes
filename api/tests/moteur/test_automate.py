@@ -1,9 +1,16 @@
 """Automate : comparé à un calcul naïf, plafond d'états, reproductibilité."""
 
 from dataclasses import replace
+from functools import cache
 
 import pytest
-from outils_moteur import EQUIPAGES, graine, partie_au_hasard, tous_les_trajets
+from outils_moteur import (
+    EQUIPAGES,
+    graine,
+    partie_au_hasard,
+    pas_permis,
+    tous_les_trajets,
+)
 
 from app import automate
 from app.moteur import (
@@ -17,7 +24,7 @@ from app.moteur import (
     tirage_automate,
     vue,
 )
-from app.moteur.plateau import CASES, DISTANCE, ILES, NUMERO, RANG
+from app.moteur.plateau import CASES, DISTANCE, ILES, NUMERO, PORT, RANG
 
 
 def note_naive(etat, apres):
@@ -29,10 +36,20 @@ def note_naive(etat, apres):
         return ecart
     moi = apres.joueurs[siege]
     numeros = NUMERO[etat.carte]
-    distances = [
-        DISTANCE[moi.case][i] for i in ILES[etat.carte] if not moi.balises >> numeros[i] & 1
-    ]
-    return ecart + 2 * moi.energie - min(distances, default=0)
+    restantes = [i for i in ILES[etat.carte] if not moi.balises >> numeros[i] & 1]
+    couts = couts_naifs(apres.tuiles, moi.case)
+    return ecart + 2 * moi.energie - min([6, *(couts[i] for i in restantes)] if restantes else [0])
+
+
+@cache
+def couts_naifs(tuiles, depart):
+    """Coût du trajet le moins cher vers chaque case (Bellman-Ford, sans tables)."""
+    couts = {depart: 0}
+    for _ in range(len(CASES)):
+        for case, cout in list(couts.items()):
+            for _, vers, prix in pas_permis(tuiles, case, 6, ()):
+                couts[vers] = min(couts.get(vers, 99), cout + prix)
+    return {c: couts.get(c, 99) for c in range(len(CASES))}
 
 
 def trajets_naifs(etat, tuiles, joueur):
@@ -126,9 +143,9 @@ def test_parties_entre_automates(nombre, niveau):
         while etat.gagnants is None:
             lu = vue(etat)
             tirage = tirage_automate(etat)
-            joue, etudes, _ = automate.analyser(lu, etat.reglages, niveau, tirage)
+            joue, etudes, ripostes = automate.analyser(lu, etat.reglages, niveau, tirage)
             assert automate.choisir(lu, etat.reglages, niveau, tirage) == joue
-            assert 0 < etudes <= 2000
+            assert 0 < etudes <= 1950 and ripostes <= 180
             etat, _ = appliquer(etat, joue)
 
 
@@ -147,3 +164,13 @@ def test_niveau_inconnu_ou_partie_finie():
         etat, _ = appliquer(etat, automate.choisir(vue(etat), etat.reglages))
     with pytest.raises(ValueError):
         automate.choisir(vue(etat), etat.reglages)
+
+
+def test_conserver_ne_pose_pas_au_hasard():
+    """À énergie nulle, la pose rapproche l'équipage de sa prochaine île."""
+    etat = nouvelle(graine(4), EQUIPAGES[:2], Reglages(12, energies=(0, 0)), carte=1)
+    joue = automate.choisir(vue(etat), etat.reglages)
+    assert joue["trajet"] == []
+    avant = couts_naifs(etat.tuiles, PORT)
+    apres = couts_naifs(appliquer(etat, joue)[0].tuiles, PORT)
+    assert min(apres[i] for i in ILES[1]) < min(avant[i] for i in ILES[1])

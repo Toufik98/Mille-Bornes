@@ -33,7 +33,7 @@ from .plateau import (
 )
 from .reglages import PRESENTS, Reglages, reglages_par_defaut
 
-VERSION = 1
+VERSION = 2  # 2 : tirages séparés par usage
 
 # Motifs du contrat.
 TUILE_ABSENTE = "tuile_absente"
@@ -94,23 +94,28 @@ class Etat:
 
 # --- Tirages ----------------------------------------------------------------
 
-def tirage(graine, compteur, taille):
-    """Entier de 0 à taille - 1 tiré de SHA-256(graine, compteur)."""
-    return int.from_bytes(sha256(f"{graine}:{compteur}".encode()).digest(), "big") % taille
+def tirage(graine, usage, compteur, taille):
+    """Entier de 0 à taille - 1 tiré de SHA-256(graine, usage, compteur).
+
+    usage : "carte", "ordre", "sac" ou "automate". Imposer l'un des tirages ne
+    change donc pas les autres.
+    """
+    source = f"{graine}:{usage}:{compteur}".encode()
+    return int.from_bytes(sha256(source).digest(), "big") % taille
 
 
-def _melanger(elements, graine, debut):
-    """Mélange de Fisher-Yates ; consomme les compteurs à partir de debut."""
+def _melanger(elements, graine, usage):
+    """Mélange de Fisher-Yates."""
     elements = list(elements)
     for i in range(len(elements) - 1, 0, -1):
-        j = tirage(graine, debut + i, i + 1)
+        j = tirage(graine, usage, i, i + 1)
         elements[i], elements[j] = elements[j], elements[i]
     return tuple(elements)
 
 
 def tirage_automate(etat):
     """Tirage à part donné à l'automate : il ne reçoit jamais la graine."""
-    return tirage(etat.graine, f"automate:{etat.joues}", 1 << 32)
+    return tirage(etat.graine, "automate", etat.joues, 1 << 32)
 
 
 # --- Création ---------------------------------------------------------------
@@ -129,18 +134,16 @@ def nouvelle(graine, equipages, reglages=None, *, carte=None, ordre=None, sac=No
     reglages = reglages or reglages_par_defaut(nombre)
     reglages.verifier(nombre)
 
-    # Compteurs réservés : 0 carte, 1 à 9 ordre, à partir de 100 sac. Imposer
-    # l'un des trois ne change donc pas les deux autres.
     if carte is None:
-        carte = 1 + tirage(graine, 0, len(ILES))
+        carte = 1 + tirage(graine, "carte", 0, len(ILES))
     elif carte not in ILES:
         raise ValueError("carte inconnue")
     if ordre is None:
-        ordre = _melanger(range(nombre), graine, 1)
+        ordre = _melanger(range(nombre), graine, "ordre")
     elif sorted(ordre) != list(range(nombre)):
         raise ValueError("ordre incomplet")
     if sac is None:
-        sac = _melanger((t for t in TYPES for _ in range(COMPOSITION[t])), graine, 100)
+        sac = _melanger((t for t in TYPES for _ in range(COMPOSITION[t])), graine, "sac")
     elif sorted(sac) != sorted(t for t in TYPES for _ in range(COMPOSITION[t])):
         raise ValueError(f"le sac imposé doit contenir les {NB_TUILES} tuiles du jeu")
 

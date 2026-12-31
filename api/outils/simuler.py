@@ -13,6 +13,8 @@ import argparse
 import json
 import sys
 import time
+from collections import Counter
+from dataclasses import replace
 from functools import partial
 from hashlib import sha256
 from itertools import combinations
@@ -33,6 +35,7 @@ from app.moteur import (
     vue,
 )
 from app.moteur.chemins import compter_trajets
+from app.moteur.partie import tirage
 from app.moteur.reglages import TOURS
 
 EQUIPAGES = ("Alizé", "Bora", "Cierzo", "Mistral")
@@ -97,11 +100,10 @@ def _chasseur(position, visees):
         gain, balises = _gain_propre(position, chaine)
         note = 4 * gain
         if position.dernier_tour:
-            return note
+            return note, None
         note += 12 * ((balises & ~miennes) & visees).bit_count()
         restantes = visees & ~balises
-        autres = ~restantes if restantes else balises
-        return note - position.eloignement(arrivee, autres)
+        return note, ~restantes if restantes else balises
 
     return automate.candidats(position, 1, noter)[0][0]
 
@@ -126,7 +128,7 @@ def _partir(position):
     """Meilleur départ pour son propre score, ou None si aucune île n'est accessible."""
     def noter(chaine, arrivee):
         gain, balises = _gain_propre(position, chaine)
-        return 4 * gain - position.eloignement(arrivee, balises)
+        return 4 * gain, balises
 
     return next((c for c in automate.candidats(position, TOUS, noter)[0] if c.pas), None)
 
@@ -172,6 +174,60 @@ def facile_varie(position, tirage):
     return choix[tirage % len(choix)]
 
 
+LARGEUR_TEMOIN, NIVEAUX_TEMOIN = 20, 5
+
+
+def temoin(etat):
+    """Joueur témoin : recherche en largeur de 20 sur 5 tours de jeu.
+
+    Réservé à la simulation. Ses propres tours (1er, 3e et 5e niveaux) gardent les
+    20 meilleures suites ; l'adversaire joue le coup de meilleure note. Il ne
+    connaît pas le sac : il en imagine un ordre, à partir du seul compte public.
+    """
+    if len(etat.joueurs) != 2:
+        raise ValueError("le témoin ne joue qu'à deux")
+    moi = etat.actif
+    sac = sorted(etat.sac)
+    for i in range(len(sac) - 1, 0, -1):
+        j = tirage(etat.graine, "temoin", 100 * etat.joues + i, i + 1)
+        sac[i], sac[j] = sac[j], sac[i]
+    suites = [(replace(etat, sac=tuple(sac), graine="imaginée"), None)]
+    for _ in range(NIVEAUX_TEMOIN):
+        if suites[0][0].gagnants is not None:
+            break
+        if suites[0][0].actif != moi:
+            reponses = []
+            for courant, premier in suites:
+                position = automate.Position(vue(courant), courant.reglages)
+                reponse = automate.candidats(position, 1)[0][0]
+                suivant, _ = appliquer(courant, automate.en_coup(position, reponse))
+                reponses.append((suivant, premier))
+            suites = reponses
+            continue
+        essais = []
+        for rang, (courant, _) in enumerate(suites):
+            position = automate.Position(vue(courant), courant.reglages)
+            par_trajet = Counter()
+            for c in automate.candidats(position, 100)[0]:
+                par_trajet[c.suite, c.pas] += 1
+                if par_trajet[c.suite, c.pas] <= 5:  # sinon 20 poses pour un seul trajet
+                    essais.append((-c.note, rang, c.pose, c.cle, position, c))
+        essais.sort(key=lambda e: e[:4])
+        prolongees = []
+        for _, rang, _, _, position, c in essais[:LARGEUR_TEMOIN]:
+            courant, premier = suites[rang]
+            coup = automate.en_coup(position, c)
+            prolongees.append((appliquer(courant, coup)[0], premier or coup))
+        suites = prolongees
+    # Les suites sont rangées par note, sauf si le dernier niveau est une réponse adverse.
+    def bilan(suite):
+        fin, _ = suite
+        totaux = [j["score"]["total"] for j in vue(fin)["joueurs"]]
+        energie = 0 if fin.gagnants is not None else fin.joueurs[moi].energie
+        return 4 * (totaux[moi] - totaux[1 - moi]) + 2 * energie
+    return suites[0][1] if suites[0][0].actif == 1 - moi else max(suites, key=bilan)[1]
+
+
 STRATEGIES = {
     "pionnier": pionnier, "suiveur": suiveur, "econome": econome,
     "fonceur": fonceur, "bloqueur": bloqueur,
@@ -182,6 +238,8 @@ def decider(etat, nom):
     """(coup, coups notés, ripostes notées)."""
     if nom in automate.NIVEAUX:
         return automate.analyser(vue(etat), etat.reglages, nom, tirage_automate(etat))
+    if nom == "temoin":
+        return temoin(etat), 0, 0
     position = automate.Position(vue(etat), etat.reglages)
     if nom == "facile_varie":
         return automate.en_coup(position, facile_varie(position, tirage_automate(etat))), 0, 0
@@ -199,7 +257,7 @@ def jouer(numero, nom_reglages, sieges, premier):
 
     Rend un dictionnaire dont les listes suivent les places (ordre de jeu) :
     r rôles décalés de ce nombre, g gagnants, s scores, c tours Conserver,
-    h tour du joueur où sa 8e île est balisée (0 : jamais), m places en tête à
+    k carte, h tour du joueur où sa 8e île est balisée (0 : jamais), m places en tête à
     mi-partie, e et t plus grands nombres de coups notés, sans et avec les ripostes.
     """
     nombre = len(sieges)
@@ -219,7 +277,7 @@ def jouer(numero, nom_reglages, sieges, premier):
             totaux = [j["score"]["total"] for j in vue(etat)["joueurs"]]
             tete = [s for s, t in enumerate(totaux) if t == max(totaux)]
     return {
-        "i": numero, "r": decalage, "g": list(etat.gagnants),
+        "i": numero, "k": etat.carte, "r": decalage, "g": list(etat.gagnants),
         "s": [j["score"]["total"] for j in vue(etat)["joueurs"]],
         "c": conserves, "h": complet, "m": tete, "e": notes, "t": avec_ripostes,
     }
@@ -249,6 +307,8 @@ def lister(cas, nom_reglages):
             resultat.append(("facile_varie",) * int(nom[-1]))
         elif nom == "niveaux":
             resultat.append(("normal", "facile"))
+        elif nom == "temoin":
+            resultat.append(("temoin", "normal"))
         elif nom == "variante":
             resultat.append(("normal", "facile_varie"))
         elif nom == "strategies":
@@ -330,6 +390,16 @@ def commande_bilan(options):
                                       enumerate(parties)]))
                 for k, role in enumerate(roles)
             }
+        resume["places par carte"] = {
+            carte: [
+                round(100 * sum(part[s][x] for x in choisies) / len(choisies), 1)
+                for s in range(nombre)
+            ]
+            for carte in (1, 2, 3)
+            if (choisies := [x for x, p in enumerate(parties) if p["k"] == carte])
+        }
+        # Deux parties de même carte, scores et tours Conserver : presque la même partie.
+        resume["fins distinctes"] = len({(p["k"], *p["s"], *p["c"]) for p in parties})
         resume["conserver"] = {
             role: round(100 * sum(
                 p["c"][(k - p["r"]) % nombre] for p in parties
@@ -400,7 +470,7 @@ def principal():
     c = commandes.add_parser("jouer", help="joue ou reprend des parties")
     c.add_argument("--dossier", required=True)
     c.add_argument("--reglages", default="actuel", help="noms séparés par des virgules")
-    c.add_argument("--cas", default="places", help="places, places2 à 4, faciles2 à 4, varies2 à 4, niveaux, variante, strategies")
+    c.add_argument("--cas", default="places", help="places, places2 à 4, faciles2 à 4, varies2 à 4, niveaux, variante, temoin, strategies")
     c.add_argument("--parties", type=int, default=400)
     c.add_argument("--premier", type=int, default=0, help="première graine")
     c.add_argument("--duree", type=int, default=480, help="secondes, au plus")

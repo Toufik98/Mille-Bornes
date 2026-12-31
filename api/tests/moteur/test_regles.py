@@ -228,7 +228,7 @@ def test_empreinte_stable():
     assert empreinte(appliquer(etat, coup(0, 0, (0, 1)))[0]) != EMPREINTE_EXEMPLE
 
 
-EMPREINTE_EXEMPLE = "a68500ae5be465c6ee25d0aacb7296ed0217ed9f3fe6e5b878260966d88a8afc"
+EMPREINTE_EXEMPLE = "70346e8340af00a29a4ace85fbb1313a552dbc7e02f7a23f90f5e31cb39d8fa7"
 
 
 def test_poses_de_la_vue():

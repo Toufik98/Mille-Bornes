@@ -4,7 +4,8 @@ Il ne reçoit jamais l'état complet : ni la graine, ni l'ordre du sac. Le tirag
 du niveau Facile lui est fourni à part (moteur.tirage_automate).
 
 Pour chaque pose à 2 cases au plus de son équipage, il compare Conserver et le
-trajet le moins cher vers chaque île accessible (Port compris).
+trajet le moins cher vers chaque île accessible (Port compris) : 1 950 coups au
+plus, puis 180 ripostes au plus pour le niveau Normal.
 
 Le calcul évite les recherches de chemin inutiles : pour une case de pose donnée,
 les trajets qui ne la traversent pas sont communs à toutes les tuiles ; seule la
@@ -36,6 +37,7 @@ FINALISTES = 20
 POIDS_ECART = 4
 POIDS_ENERGIE = 2
 POIDS_RIPOSTE = 2
+APPROCHE_MAX = 6
 
 
 class Position:
@@ -72,6 +74,11 @@ class Position:
         self.dernier_tour = vue["numero"] + nombre > total
         self.suivant = None if vue["numero"] == total else (self.siege + 1) % nombre
         self.sorties = chemins.sorties_du_plateau(self.tuiles)
+        # entrees[case] : les (voisine, coût) d'où l'on peut y entrer.
+        self.entrees = [[] for _ in range(NB_CASES)]
+        for case, choix in enumerate(self.sorties):
+            for _, voisine, cout in choix:
+                self.entrees[voisine].append((case, cout))
 
     def tuiles_offertes(self):
         """(emplacement, sens, code) à essayer ; les types en double sont omis."""
@@ -120,7 +127,10 @@ class Position:
         return gagnes, miennes, liaisons, dons
 
     def note_de_base(self, chaine, arrivee):
-        """Note d'un coup, sans l'énergie (qui dépend du trajet)."""
+        """(note hors énergie et hors approche, balises du joueur ou None).
+
+        Avec None, l'approche de la prochaine île ne compte pas.
+        """
         moi = self.siege
         gagnes, miennes, liaisons, dons = self.effet(moi, chaine, self.balises)
         score = self.points[moi] + gagnes
@@ -128,16 +138,62 @@ class Position:
         adverse = max(
             self.total(s) + dons[s] for s in range(len(self.cases)) if s != moi
         )
-        note = POIDS_ECART * (score - adverse)
-        return note if self.dernier_tour else note - self.eloignement(arrivee, miennes)
+        return POIDS_ECART * (score - adverse), None if self.dernier_tour else miennes
 
-    def eloignement(self, case, balises):
-        """Cases jusqu'à l'île sans balise la plus proche (0 s'il n'en reste pas)."""
-        distances = DISTANCE[case]
-        return min(
-            (distances[self.lieux[n]] for n in range(2, 10) if not balises >> n & 1),
-            default=0,
-        )
+
+class Approches:
+    """Coût en énergie jusqu'à l'île sans balise la plus proche, après une pose.
+
+    Le coût est plafonné à APPROCHE_MAX. Pour une case de pose donnée, il est
+    partagé en deux : les trajets qui évitent cette case, communs à toutes les
+    tuiles, et ceux qui en repartent selon la tuile posée.
+    """
+
+    def __init__(self, position, pose):
+        self.position, self.pose = position, pose
+        self.vers_pose = self._remonter([pose])
+        self.couts, self.sorties = {}, {}
+
+    def _remonter(self, sources):
+        """Coût depuis chaque case vers la plus proche source, sans quitter la pose."""
+        couts = [APPROCHE_MAX] * NB_CASES
+        for source in sources:
+            couts[source] = 0
+        if self.pose not in sources:
+            couts[self.pose] = -1  # jamais améliorée, donc jamais quittée
+        entrees = self.position.entrees
+        paliers = [[] for _ in range(APPROCHE_MAX)]
+        paliers[0] = list(sources)
+        for cout, palier in enumerate(paliers):
+            for case in palier:  # le palier s'allonge pendant la lecture
+                if couts[case] != cout:
+                    continue
+                for voisine, prix in entrees[case]:
+                    total = cout + prix
+                    if total < couts[voisine]:
+                        couts[voisine] = total
+                        paliers[total].append(voisine)
+        return couts
+
+    def cout(self, depart, balises, code):
+        """0 s'il ne reste plus d'île sans balise."""
+        couts = self.couts.get(balises)
+        if couts is None:
+            lieux = self.position.lieux
+            iles = [lieux[n] for n in range(2, 10) if not balises >> n & 1]
+            couts = self.couts[balises] = self._remonter(iles) if iles else [0] * NB_CASES
+        direct = couts[depart]
+        par_pose = self.vers_pose[depart]
+        if par_pose >= direct:
+            return direct
+        cle = balises, code
+        sortie = self.sorties.get(cle)
+        if sortie is None:
+            sortie = self.sorties[cle] = min(
+                (prix + couts[v] for _, v, prix in SORTIES[code][self.pose]),
+                default=APPROCHE_MAX,
+            )
+        return min(direct, par_pose + sortie)
 
 
 class Candidat:
@@ -156,7 +212,7 @@ class Candidat:
 def candidats(position, garder, noter=None, autour=None):
     """Les `garder` meilleurs coups, et le nombre de coups notés.
 
-    noter(chaine, arrivee) : note hors énergie (par défaut celle de l'automate).
+    noter(chaine, arrivee) : voir Position.note_de_base, la note par défaut.
     autour : case autour de laquelle poser (par défaut celle de l'équipage).
     La pose d'un candidat est le triplet (emplacement, case, sens).
     """
@@ -174,23 +230,23 @@ def candidats(position, garder, noter=None, autour=None):
     sorties = position.sorties
     memo = {}
 
-    note_conserver = noter(numeros[depart], depart) + poids * min(
-        reglages.energie_max, energie + reglages.gain_conserver
-    )
+    fixe_conserver, tenues = noter(numeros[depart], depart)
+    fixe_conserver += poids * min(reglages.energie_max, energie + reglages.gain_conserver)
 
-    def noter_trajets(tetes, chaines):
-        """(note, cible) de chaque île accessible, meilleure note d'abord."""
-        notes = []
+    def chercher(tetes, chaines):
+        """(cible, note sans l'approche, balises) de chaque île accessible."""
+        trouves = []
         for cible in cibles:
             tete = tetes[cible]
             if tete < limite:
                 chaine = chaines[cible]
-                note = memo.get(chaine)
-                if note is None:
-                    note = memo[chaine] = noter(chaine, cible)
-                notes.append((note + poids * (energie - ((tete >> 6) + 8 >> 4)), cible))
-        notes.sort(reverse=True)
-        return notes
+                connue = memo.get(chaine)
+                if connue is None:
+                    connue = memo[chaine] = noter(chaine, cible)
+                note, balises = connue
+                cout = (tete >> 6) + 8 >> 4
+                trouves.append((cible, note + poids * (energie - cout), balises))
+        return trouves
 
     # Première passe : toutes les notes. Un lot = une pose.
     lots, comptes = [], {}
@@ -204,7 +260,8 @@ def candidats(position, garder, noter=None, autour=None):
         base = chemins.plus_courts(depart, sorties, numeros, nouvelles, limite)
         tetes, suites, chaines = base
         atteinte = tetes[case] < limite
-        notes = noter_trajets(tetes, chaines)
+        trouves = chercher(tetes, chaines)
+        approche = Approches(position, case).cout
         for place, sens, code in offertes:
             resultat = base
             if atteinte:
@@ -213,12 +270,20 @@ def candidats(position, garder, noter=None, autour=None):
                 chemins.etendre(
                     *resultat, [tetes[case] << 6 | case], sorties, numeros, nouvelles, limite
                 )
-                notes = noter_trajets(resultat[0], resultat[2])
+                trouves = chercher(resultat[0], resultat[2])
+            conserver = fixe_conserver
+            if tenues is not None:
+                conserver -= approche(depart, tenues, code)
+            notes = [
+                (note if balises is None else note - approche(cible, balises, code), cible)
+                for cible, note, balises in trouves
+            ]
+            notes.sort(reverse=True)
             etudes += 1 + len(notes)
+            comptes[conserver] = comptes.get(conserver, 0) + 1
             for note, _ in notes:
                 comptes[note] = comptes.get(note, 0) + 1
-            comptes[note_conserver] = comptes.get(note_conserver, 0) + 1
-            lots.append(((place, case, sens), notes, resultat))
+            lots.append(((place, case, sens), conserver, notes, resultat))
         sorties[case] = ancienne
 
     # Seconde passe : seuls les coups au-dessus du seuil sont détaillés.
@@ -228,9 +293,9 @@ def candidats(position, garder, noter=None, autour=None):
         if cumul >= garder:
             break
     retenus = []
-    for pose, notes, (tetes, suites, chaines) in lots:
-        if note_conserver >= seuil:
-            retenus.append(Candidat(note_conserver, pose, 0, 0, 0, numeros[depart]))
+    for pose, conserver, notes, (tetes, suites, chaines) in lots:
+        if conserver >= seuil:
+            retenus.append(Candidat(conserver, pose, 0, 0, 0, numeros[depart]))
         for note, cible in notes:
             if note < seuil:
                 break

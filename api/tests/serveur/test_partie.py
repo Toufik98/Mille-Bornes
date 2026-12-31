@@ -19,7 +19,7 @@ def secrets_de(serveur, code):
     cherches = [graine]
     for (coup,) in serveur.lire("SELECT coup FROM coups WHERE salon = ? ORDER BY seq", id_):
         cherches.append(empreinte(etat))
-        if len(etat.sac) > 1:  # une seule tuile restante : « sac » la montre déjà, c'est public
+        if len(etat.sac) > 3:  # à trois tuiles, l'ordre peut être le même que celui de l'offre, publique
             cherches += [json.dumps(etat.sac), json.dumps(etat.sac, separators=(",", ":"))]
         etat, _ = appliquer(etat, json.loads(coup))
     return etat, cherches
@@ -42,7 +42,13 @@ def test_partie_entiere_a_deux(serveur):
         assert len(avant) > 23
         assert not [s for s in cherches for texte in avant if s in texte]
         assert cherches[0] in dernier  # la recherche sait trouver la graine
-        assert all(json.loads(t).get("relecture") is None for t in avant)
+        for message in map(json.loads, avant):
+            assert message.get("relecture") is None
+            if message["type"] == "etat":
+                assert set(message["vue"]) == {
+                    "numero", "actif", "carte", "iles", "tuiles", "offre", "sac", "poses", "joueurs", "fin"}
+                assert set(message["vue"]["sac"]) == {"brise", "fourche", "tourbillon"}  # des nombres, sans ordre
+                assert message["vue"]["fin"] is None
 
     relecture = serveur.http.get(f"/api/v1/relectures/{a.etat['relecture']}")
     assert relecture.status_code == 200

@@ -8,6 +8,7 @@ import pytest
 from outils_serveur import Client, attendre_fichier, entrer, tour
 
 from app.moteur import Reglages, appliquer, empreinte, nouvelle
+from app.moteur.partie import VERSION as REGLES
 
 
 def secrets_de(serveur, code):
@@ -80,7 +81,7 @@ def test_forme_des_messages(serveur):
     assert (a.etat["seq"], a.etat["origine"], a.etat["evenements"]) == (0, None, [])
     assert a.etat["presents"] == [True, True]
     assert 55_000 < a.etat["echeance"] <= 60_000
-    assert a.etat["regles"]["version"] == 1
+    assert a.etat["regles"]["version"] == REGLES
     tour(clients)
     assert a.etat["origine"] == "joueur"
     assert a.etat["evenements"][0]["type"] == "tuile_posee"

@@ -27,7 +27,7 @@ done
 get /health | grep -q "\"version\":\"$TAG\""
 if get /absent.js 2>/dev/null; then echo "Un fichier absent doit répondre 404" >&2; exit 1; fi
 get /api/openapi.json | grep -q '"openapi"'
-# Les durées de garde écrites dans la page Méthode sont celles que le serveur applique.
+# Les durées écrites dans les pages Règles et Méthode sont celles que le serveur applique.
 docker compose exec -T rafalune-api python - <<'PYTHON'
 from urllib.request import urlopen
 
@@ -36,6 +36,8 @@ from app.limites import Limites
 l = Limites()
 attente, abandon, finie = l.attente_s / 60, l.abandon_s / 3600, l.finie_s / 86_400
 for page, phrases in {
+    "guide/": [f"dure au plus {l.tour_s:g} secondes", f"Après {l.absences} tours de suite"],
+    "en/guide/": [f"lasts at most {l.tour_s:g} seconds", f"After {l.absences} turns in a row"],
     "methode/": [f"après {attente:g} minutes sans personne", f"après {abandon:g} heures sans personne", f"gardée {finie:g} jours"],
     "en/method/": [f"after {attente:g} minutes with nobody", f"after {abandon:g} hours with nobody", f"kept for {finie:g} days"],
 }.items():

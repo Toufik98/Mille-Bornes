@@ -251,12 +251,14 @@ for (const [nom, options, agir] of [
     expect(await page.locator(".equipages [aria-current]").count()).toBeLessThanOrEqual(1);
     expect(await debordement(page)).toBeLessThanOrEqual(0);
     // Rejouer : une autre partie, avec le même équipage, sans repasser par l'accueil.
-    const moi = (await page.locator(".equipages .nom").allTextContents()).find((x) => x.includes("(vous)"));
+    const miens = async () => (await page.locator(".equipages .lecteur").allTextContents()).map((x) => x.split(",")[0]!).filter((x) => x.includes("(vous)"));
+    const moi = await miens();
+    expect(moi).toHaveLength(1);
     const fini = page.url();
     await agir(page.getByRole("button", { name: "Rejouer" }));
     await expect(dire(page)).toContainText("sur 16");
     expect(page.url()).not.toBe(fini);
-    expect(await page.locator(".equipages .nom").allTextContents()).toContain(moi);
+    expect(await miens()).toEqual(moi);
     expect(erreurs).toEqual([]);
     await contexte.close();
   });
@@ -513,7 +515,7 @@ test("îles par leur lettre, coordonnées seulement quand la liste est ouverte",
     return `${e.textContent} ${document.elementsFromPoint(x, y).find((d) => d.matches(".prise"))?.getAttribute("data-case")}`;
   }));
   expect(lettres.sort()).toEqual(["A 1,-3", "B -1,-2", "C 2,-2", "D -3,0", "E 3,0", "F -2,2", "G 1,2", "H -1,3"]);
-  await expect(page.locator(".journal li").last()).toHaveText(/^\S+ \(vous\)\s: \+3 sur l'île E, relie le Port et l'île E\. Vent posé\s: Courant vers l'est en \(1, 0\)\.$/);
+  await expect(page.locator(".journal li").last()).toHaveText(/^\S+ \(vous\)\s: \+3 sur l'île E, relie le Port et l'île E\. Vent posé\s: Courant vers l'est, à l'est du Port\.$/);
   await expect(page.locator(".scores tbody tr").first().locator("td").last()).toHaveText("île E");
   const ciel = page.locator(".coordonnees").first();
   await monTour(page).waitFor();

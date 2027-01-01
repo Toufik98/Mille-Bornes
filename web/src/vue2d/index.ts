@@ -6,6 +6,8 @@ import { lettresDesIles, type Situation } from "../vue.ts";
 import { centre, COLONNES, colonne, dalle, ecueil, hexagone, n, type Point, place, port, silhouette, svg } from "./formes.ts";
 
 const RAYON = 3;
+/** Temps de lecture d'un gain quand rien ne bouge. */
+const GAIN_IMMOBILE = 2500;
 const CASES: Case[] = [];
 for (let r = -RAYON; r <= RAYON; r++) for (let q = Math.max(-RAYON, -RAYON - r); q <= Math.min(RAYON, RAYON - r); q++) CASES.push([q, r]);
 const cle = (c: Case): string => c.join();
@@ -49,6 +51,8 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
   let pions: SVGGElement[] = [];
   let montree: Vue | null = null;
   let seq: number | null = null;
+  /** Place des pastilles de gain encore affichées. */
+  const boites = new Map<SVGGElement, { x: number; ligne: number; demi: number }>();
   /** Dernière tuile posée, cerclée jusqu'au coup suivant. */
   let derniere: Case | null = null;
 
@@ -98,7 +102,7 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
       svg("path", { class: "gaine", d }), svg("path", { class: "fil", d }));
   }
 
-  function preparer(vue: Vue, siege: number | null, preparation: Preparation | null): void {
+  function preparer({ vue, siege }: Situation, preparation: Preparation | null): void {
     racine.dataset.etape = preparation?.etape ?? "";
     const possibles = preparation?.possibles ?? [];
     const cherchables = new Set(possibles.map((p) => cle(p.case)));
@@ -145,7 +149,14 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
       couches.tuiles.querySelector(".derniere")?.remove();
       couches.tuiles.append(svg("path", { class: "derniere", d: hexagone(9.5, centre(posee.case)) }));
     }
-    if (calme.matches) return;
+    const gains = evenements.flatMap<{ texte: string; siege: number | null; ou: Case }>((e) => e.type === "balise" && e.points > 0 ? [{ texte: textes.gain(e.points), siege: e.siege, ou: e.case }]
+      : e.type === "conserve" && e.gain > 0 ? [{ texte: textes.elanGagne(e.gain), siege: null, ou: montree!.joueurs[e.siege]!.case }] : []);
+    if (document.hidden) return; // personne ne regarde : rien ne doit se jouer au retour
+    if (calme.matches) {
+      // Mouvement réduit : les gains s'affichent sur place, sans bouger, puis s'effacent.
+      for (const g of gains) { const mot = ecrireGain(g.texte, g.siege, g.ou); setTimeout(() => mot.remove(), GAIN_IMMOBILE); }
+      return;
+    }
     const jouer = (noeud: Element | null | undefined, images: Keyframe[], duree: number, delay: number, easing = "ease-out") => {
       if (noeud) animations.push(noeud.animate(images, { duration: duree, delay, easing, fill: "backwards" }));
     };
@@ -178,23 +189,36 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
       } else if (e.type === "conserve" && e.gain > 0) monter(textes.elanGagne(e.gain), null, montree!.joueurs[e.siege]!.case, t);
     }
 
-    /** Un gain par ligne : celui d'un autre équipage, ou du coup d'avant, n'est jamais recouvert. Rien ne sort du plateau. */
+    /** Le gain apparaît presque sur place : deux pastilles voisines ne se croisent pas en chemin. */
     function monter(texte: string, s: number | null, ou: Case, quand: number): void {
-      const [x, y] = centre(ou);
-      const rang = couches.effets.querySelectorAll(`[data-gain="${cle(ou)}"]`).length;
-      const demi = texte.length * 1.9 + (s === null ? 2 : 5), bord = 63.5 - demi;
-      // Près du haut, la pile descend sous le pion au lieu de monter.
-      const ligne = y < -25 ? y + 13 + rang * 8.4 : y - 11 - rang * 8.4;
-      const ecrit = svg("text", { x: s === null ? 0 : 3, y: 2.1 });
-      ecrit.textContent = texte;
-      const mot = svg("g", { class: `gain ${s === null ? "elan-gagne" : `siege-${s % 4}`}`, "data-gain": cle(ou) },
-        svg("g", { transform: place([Math.max(-bord, Math.min(bord, x)), ligne]) }, svg("rect", { x: n(-demi), y: -3.9, width: n(demi * 2), height: 7.8, rx: 3.9 }), ecrit,
-          s !== null && svg("g", { transform: `${place([4.4 - demi, 0])} scale(.42)` }, silhouette(s, "balise"))));
-      couches.effets.append(mot);
-      const a = mot.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none", offset: 0.2 }, { opacity: 1, transform: "translateY(-2px)", offset: 0.75 }, { opacity: 0, transform: "translateY(-5px)" }],
+      const mot = ecrireGain(texte, s, ou);
+      const a = mot.animate([{ opacity: 0, transform: "translateY(1px)" }, { opacity: 1, transform: "none", offset: 0.2 }, { opacity: 1, transform: "none", offset: 0.75 }, { opacity: 0, transform: "translateY(-1px)" }],
         { duration: 2000, delay: quand, fill: "both" });
       a.onfinish = () => mot.remove();
     }
+  }
+
+  /** Une pastille par gain, à la taille de son texte. Aucune n'en recouvre une autre, ni ne sort du plateau. */
+  function ecrireGain(texte: string, s: number | null, ou: Case): SVGGElement {
+    const ecrit = svg("text", { x: s === null ? 0 : 3, y: 2.1 });
+    ecrit.textContent = texte;
+    const fond = svg("rect", { y: -3.9, height: 7.8, rx: 3.9 }), corps = svg("g", {}, fond, ecrit);
+    const mot = svg("g", { class: `gain ${s === null ? "elan-gagne" : `siege-${s % 4}`}`, "data-gain": cle(ou) }, corps);
+    couches.effets.append(mot);
+    const demi = ecrit.getComputedTextLength() / 2 + (s === null ? 2.5 : 5.5), bord = 63 - demi;
+    fond.setAttribute("x", String(n(-demi)));
+    fond.setAttribute("width", String(n(demi * 2)));
+    if (s !== null) corps.append(svg("g", { transform: `${place([4.4 - demi, 0])} scale(.42)` }, silhouette(s, "balise")));
+    const [cx, y] = centre(ou), x = Math.max(-bord, Math.min(bord, cx));
+    const libre = (ligne: number) => Math.abs(ligne) <= 51 && ![...boites].some(([autre, b]) => autre.isConnected && Math.abs(b.ligne - ligne) < 8.2 && Math.abs(b.x - x) < b.demi + demi + 0.4);
+    // Au-dessus du pion, puis de plus en plus haut ; près du haut, la pile descend sous le pion.
+    const monte = Array.from({ length: 12 }, (_, i) => y - 11 - i * 8.4), descend = Array.from({ length: 12 }, (_, i) => y + 13 + i * 8.4);
+    const lignes = y < -25 ? [...descend, ...monte] : [...monte, ...descend];
+    const ligne = lignes.find(libre) ?? lignes[0]!;
+    boites.set(mot, { x, ligne, demi });
+    for (const ancien of boites.keys()) if (!ancien.isConnected) boites.delete(ancien);
+    corps.setAttribute("transform", place([x, ligne]));
+    return mot;
   }
 
   return {
@@ -208,7 +232,7 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
         derniere = null;
         dessiner(situation);
       }
-      preparer(situation.vue, situation.siege, preparation);
+      preparer(situation, preparation);
       viser(reperes.viser);
       racine.classList.toggle("reperee", reperes.coordonnees);
     },

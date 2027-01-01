@@ -80,6 +80,9 @@ const fr = {
   ile: (lettre: string) => `île ${lettre}`,
   /** Le même lieu, dans une phrase. */
   leLieu: (lieu: string) => (lieu === "Port" ? "le Port" : lieu.replace(/^île/, "l'île")),
+  /** Une case de ciel, située par sa voisine : le plateau n'écrit pas les coordonnées. */
+  ciel: (sens: string, lieu: string) => `${/^[eo]/.test(sens) ? "à l'" : "au "}${sens} ${lieu === "Port" ? "du Port" : `de l'${lieu}`}`,
+  auCiel: (ou: string) => `le ciel ${ou}`,
   iles: "Îles",
   personne: "aucune balise",
   tuilesPosees: "Tuiles posées",
@@ -99,7 +102,7 @@ const fr = {
     gain: (points: number, ou: string) => `+${points} sur ${ou}`,
     partage: (nom: string, points: number) => `${nom} +${points}`,
     liaison: (a: string, b: string) => `relie ${a} et ${b}`,
-    pose: (tuile: string, ou: string) => `Vent posé : ${tuile} en ${ou}`,
+    pose: (tuile: string, ou: string) => `Vent posé : ${tuile}, ${ou}`,
   },
   guide: {
     passer: "Passer l'explication",
@@ -214,6 +217,8 @@ const en: typeof fr = {
   port: "Harbour",
   ile: (lettre) => `island ${lettre}`,
   leLieu: (lieu) => (lieu === "Harbour" ? "the Harbour" : lieu),
+  ciel: (sens, lieu) => `${sens} of ${lieu === "Harbour" ? "the Harbour" : lieu}`,
+  auCiel: (ou) => `the sky ${ou}`,
   iles: "Islands",
   personne: "no beacon",
   tuilesPosees: "Tiles on the board",
@@ -233,7 +238,7 @@ const en: typeof fr = {
     gain: (points, ou) => `+${points} on ${ou}`,
     partage: (nom, points) => `${nom} +${points}`,
     liaison: (a, b) => `links ${a} and ${b}`,
-    pose: (tuile, ou) => `Wind placed: ${tuile} at ${ou}`,
+    pose: (tuile, ou) => `Wind placed: ${tuile}, ${ou}`,
   },
   guide: {
     passer: "Skip the explanation",
@@ -288,6 +293,14 @@ export function direCase(t: Textes, c: Case, iles: Case[]): string {
   return lettre ? t.ile(lettre) : `(${c[0]}, ${c[1]})`;
 }
 
+/** Où est une case de ciel, d'après le Port ou l'île qu'elle touche. Sur les trois cartes, chaque case de ciel en touche au moins un. */
+export function direCiel(t: Textes, c: Case, iles: Case[]): string {
+  const voisins: Case[] = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  const reperes = voisins.map(([q, r], dir) => ({ dir, lieu: direCase(t, [c[0] - q, c[1] - r], iles) })).filter((x) => !x.lieu.startsWith("("));
+  reperes.sort((a, b) => Number(b.lieu === t.port) - Number(a.lieu === t.port) || a.lieu.localeCompare(b.lieu));
+  return reperes[0] ? t.ciel(t.sensNoms[reperes[0].dir]!, reperes[0].lieu) : direCase(t, c, iles);
+}
+
 export const direTuile = (t: Textes, tuile: Tuile, dir: Dir): string =>
   tuile === "tourbillon" ? t.tuiles.tourbillon : `${t.tuiles[tuile]} ${t.vers(t.sensNoms[dir]!)}`;
 
@@ -295,9 +308,10 @@ export const direTuile = (t: Textes, tuile: Tuile, dir: Dir): string =>
 export function direCoup(t: Textes, evenements: Evenement[], noms: string[], siege: number, origine: Origine, iles: Case[]): string {
   const faits: string[] = [], partages: string[] = [], liaisons: string[] = [];
   const lieu = (c: Case) => t.leLieu(direCase(t, c, iles));
+  const ouVa = (c: Case) => (lieu(c).startsWith("(") ? t.auCiel(direCiel(t, c, iles)) : lieu(c));
   let arrivee: Case | null = null, pose = "";
   for (const e of evenements) {
-    if (e.type === "tuile_posee") pose = `${t.phrases.pose(direTuile(t, e.tuile, e.dir), direCase(t, e.case, iles))}.`;
+    if (e.type === "tuile_posee") pose = `${t.phrases.pose(direTuile(t, e.tuile, e.dir), direCiel(t, e.case, iles))}.`;
     else if (e.type === "conserve") faits.push(t.phrases.conserve(e.gain));
     else if (e.type === "pas") arrivee = e.vers;
     else if (e.type === "balise" && e.siege === siege) {
@@ -306,6 +320,6 @@ export function direCoup(t: Textes, evenements: Evenement[], noms: string[], sie
     } else if (e.type === "balise") partages.push(t.phrases.partage(noms[e.siege]!, e.points));
     else if (e.type === "liaison") liaisons.push(t.phrases.liaison(lieu(e.a), lieu(e.b)));
   }
-  if (arrivee) faits.push(t.phrases.va(lieu(arrivee)));
+  if (arrivee) faits.push(t.phrases.va(ouVa(arrivee)));
   return `${noms[siege]}${t.origines[origine]}${t.deuxPoints}${[...faits, ...liaisons, ...partages].join(", ")}. ${pose}`;
 }

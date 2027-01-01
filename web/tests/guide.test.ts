@@ -34,7 +34,7 @@ test("guide : sur des parties qui s'écartent de la leçon, chaque phrase est vr
   assert.ok(vus.size >= 4, [...vus].join(" | "));
 });
 
-test("dernier coup : les îles et les gains d'abord, le vent et ses coordonnées ensuite", () => {
+test("dernier coup : les îles et les gains d'abord, le vent et sa place ensuite", () => {
   const iles = parties.suivre[0]!.vue.iles;
   const coup: Evenement[] = [
     { type: "tuile_posee", case: [1, 0], tuile: "brise", dir: 0, remplacee: null },
@@ -42,6 +42,6 @@ test("dernier coup : les îles et les gains d'abord, le vent et ses coordonnées
     { type: "balise", siege: 0, case: [3, 0], points: 3 }, { type: "balise", siege: 1, case: [3, 0], points: 1 },
     { type: "liaison", siege: 0, a: [0, 0], b: [3, 0] },
   ];
-  assert.equal(direCoup(t, coup, ["Héron", "Sterne"], 0, "automate", iles), "Héron (automate)\u00a0: +3 sur l'île E, relie le Port et l'île E, Sterne +1. Vent posé\u00a0: Courant vers l'est en (1, 0).");
-  assert.equal(direCoup(TEXTES.en, coup.slice(0, 2), ["Heron", "Tern"], 0, "joueur", iles), "Heron: goes to island E. Wind placed: Current towards east at (1, 0).");
+  assert.equal(direCoup(t, coup, ["Héron", "Sterne"], 0, "automate", iles), "Héron (automate)\u00a0: +3 sur l'île E, relie le Port et l'île E, Sterne +1. Vent posé\u00a0: Courant vers l'est, à l'est du Port.");
+  assert.equal(direCoup(TEXTES.en, coup.slice(0, 2), ["Heron", "Tern"], 0, "joueur", iles), "Heron: goes to island E. Wind placed: Current towards east, east of the Harbour.");
 });

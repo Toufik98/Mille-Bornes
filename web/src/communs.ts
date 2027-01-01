@@ -4,6 +4,7 @@ import { ecrire, el } from "./dom.ts";
 import { lireEquipages, type NomEquipage } from "./liaison.ts";
 import type { Memoire } from "./memoire.ts";
 import { direCase, type Textes } from "./textes.ts";
+import { iconeEquipage } from "./vue2d/formes.ts";
 
 /** Ce que main.ts donne à chaque écran. */
 export interface Page {
@@ -68,7 +69,7 @@ export function tableauDesScores(page: Page, vue: Vue, noms: string[], presents:
     el("caption", {}, t.scores),
     el("thead", {}, el("tr", {}, ...t.colonnes.map((c) => el("th", { scope: "col" }, c)))),
     el("tbody", {}, ...vue.joueurs.map((j, s) => el("tr", { class: s === vue.actif && "actif" },
-      el("th", { scope: "row" }, noms[s]!,
+      el("th", { scope: "row" }, iconeEquipage(s), el("span", {}, noms[s]!),
         j.automate && el("small", {}, ` ${t.automate}`),
         !j.automate && presents?.[s] === false && el("small", {}, ` ${t.absent}`)),
       ...[j.score.total, j.score.balises, j.score.liaisons, j.energie, direCase(t, j.case, vue.iles)].map((v) => el("td", {}, String(v)))))));

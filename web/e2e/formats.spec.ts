@@ -78,7 +78,7 @@ for (const taille of [[320, 568], [360, 640], [360, 740]] as const) {
       expect(await haut()).toBe(depart);
     }
     // L'automate est tiré au sort : mesurer avec le nom le plus large.
-    expect(await page.evaluate(() => { const s = document.querySelector(".scores")!; s.querySelectorAll("tbody th")[1]!.firstChild!.textContent = "Cormorant"; return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => { const s = document.querySelector(".scores")!; s.querySelectorAll("tbody th")[1]!.querySelector("span")!.textContent = "Cormorant"; return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
     await page.context().close();
   });
 }

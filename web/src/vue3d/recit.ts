@@ -34,7 +34,7 @@ const POSE = 300, PAS = 280, BALISE = 250;
 export const ANNONCE = 1100;
 
 interface Scene { evenement: Evenement; debut: number; duree: number }
-export interface Gain { debut: number; annonce: Instant["annonces"][number] }
+export interface Gain { debut: number; duree?: number; annonce: Instant["annonces"][number] }
 export interface Recit { total: number; gains: Gain[]; a(temps: number): Instant }
 
 export function raconter(vue: Vue, evenements: Evenement[]): Recit {

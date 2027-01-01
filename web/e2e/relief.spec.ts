@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { joueur, ouvrirPlace, trajet, vue } from "./serveur.ts";
 
 // En CI il n'y a pas de carte graphique : le navigateur dessine lui-même.
 test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
@@ -95,4 +96,30 @@ test("en relief, texte de 32 px, 360 × 740 : boutons séparés, lettres et gain
   await page.waitForTimeout(300); // le temps de placer le gain
   expect(await lu("dehors")).toEqual([]);
   await navigateur.close();
+});
+
+for (const langue of ["fr", "en"] as const) {
+  test(`partie guidée en relief, 360 × 640 (${langue}) : après la bascule, le plateau est entier au-dessus des choix`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto(langue === "en" ? "en/" : "./");
+    await page.getByRole("button", { name: langue === "en" ? "Guided game" : "Partie guidée" }).click();
+    await monTour(page).waitFor();
+    await page.getByRole("button", { name: langue === "en" ? "3D board" : "Plateau en relief" }).click();
+    await expect(toile(page)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const [plateau, choix] = [".plateau", ".composeur"].map((c) => document.querySelector(c)!.getBoundingClientRect());
+      return plateau!.top >= 0 && plateau!.bottom <= choix!.top + 1 && choix!.bottom <= innerHeight + 1;
+    })).toBe(true);
+  });
+}
+
+test("en relief, mouvement réduit : les gains s'affichent sur place, puis s'effacent", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const s = await ouvrirPlace(page, "fr", vue(1, [joueur("grue"), joueur("sterne")]));
+  await page.getByRole("button", { name: "Plateau en relief" }).click();
+  await expect(toile(page)).toBeVisible();
+  s.etat(1, vue(2, [joueur("grue", 7, { case: [3, 0] }), joueur("sterne")]), "joueur", trajet(0, [[1, 0], [2, 0], [3, 0]], 7));
+  const gain = page.locator(".scene span").filter({ hasText: "+7" });
+  await expect(gain).toHaveCount(1);
+  await expect(gain).toHaveCount(0, { timeout: 10_000 });
 });

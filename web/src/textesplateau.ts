@@ -35,6 +35,8 @@ const fr = {
   elan: "élan",
   gain: (points: number) => `+${points} pt${points > 1 ? "s" : ""}`,
   elanGagne: (gain: number) => `élan +${gain}`,
+  /** Sur sa propre fiche, à côté de sa forme ; le tableau des scores relie chaque forme à son nom. */
+  moi: "Vous",
   sansRelief: "Le plateau en relief ne peut pas s'afficher ici. Le plateau à plat donne les mêmes informations.",
   mots: "Le plateau en mots",
   balises: (noms: string) => `balises : ${noms}`,
@@ -82,6 +84,7 @@ const en: typeof fr = {
   points: "pts",
   gain: (points) => `+${points} pt${points > 1 ? "s" : ""}`,
   elanGagne: (gain) => `momentum +${gain}`,
+  moi: "You",
   sansRelief: "The 3D board cannot be shown here. The flat board gives the same information.",
   mots: "The board in words",
   balises: (noms) => `beacons: ${noms}`,

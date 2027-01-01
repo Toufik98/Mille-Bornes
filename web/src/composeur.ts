@@ -20,7 +20,7 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
   const equipages = el("ul", { class: "equipages" });
   const cadre = el("div", { class: "plateau" });
   const mots = el("div");
-  const bascule = el("button", { type: "button", class: "bascule", hidden: !relief, onclick: () => void basculer(!enRelief) }, p.relief);
+  const bascule = el("button", { type: "button", class: "bascule", hidden: !relief, onclick: () => void basculer(!enRelief).then(revenirAuPlateau) }, p.relief);
   const sansRelief = el("p", { class: "sans-relief", role: "status" });
   const composeur = new Composeur(t, p, commandes, () => montrerPlateau());
   conteneur.classList.add("vue");
@@ -47,6 +47,12 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
     if (montree) plateau.montrer(montree, composeur.preparation, composeur.reperes);
   }
 
+  /** Le bouton peut être plus bas que le plateau : après l'avoir touché, revoir ce qui a changé. */
+  function revenirAuPlateau(): void {
+    if (detruit) return;
+    const { top, bottom } = cadre.getBoundingClientRect(), choix = composeur.racine.hidden ? Infinity : composeur.racine.getBoundingClientRect().top;
+    if (top < 0 || bottom > choix + 1) (composeur.racine.hidden ? cadre : conteneur.parentElement!).scrollIntoView();
+  }
   async function basculer(vers: boolean): Promise<void> {
     const moi = ++demande;
     ecrire(sansRelief, "");
@@ -119,11 +125,12 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
   };
 };
 
-function decrireEquipage({ vue, regles, noms }: Situation, siege: number, p: TextesPlateau): HTMLElement {
+function decrireEquipage({ vue, regles, noms, siege: moi }: Situation, siege: number, p: TextesPlateau): HTMLElement {
   const { score, energie } = vue.joueurs[siege]!;
   return el("li", { "aria-current": siege === vue.actif && "true" },
     el("span", { class: "lecteur" }, p.equipage(noms[siege]!, score.total, energie, regles.energie_max)),
-    el("span", { class: "fiche", "aria-hidden": "true" }, iconeEquipage(siege), el("span", { class: "nom" }, noms[siege]!), el("span", { class: "mot-elan" }, p.elan),
+    el("span", { class: "fiche", "aria-hidden": "true" }, iconeEquipage(siege),
+      el("span", { class: "entete" }, el("span", { class: "nom" }, siege === moi ? p.moi : noms[siege]!), el("span", { class: "mot-elan" }, p.elan)),
       el("span", { class: "points" }, el("b", {}, String(score.total)), ` ${p.points}`),
       el("span", { class: "elan" }, ...Array.from({ length: regles.energie_max }, (_, i) => el("i", { class: i < energie && "plein" })))));
 }

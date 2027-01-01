@@ -17,6 +17,8 @@ const DENSITE_MAX = 2;
 const TOUCHER_PX = 9, TOUCHER_MS = 600;
 /** Un coût affiché désigne sa case, même si un relief passe devant elle. */
 const ETIQUETTE_PX = 14;
+/** Temps de lecture d'un gain quand rien ne bouge. */
+const GAIN_IMMOBILE = 2500;
 
 /** Le texte suit la taille choisie par la personne, sans jamais cacher le plateau : `vmin` le borne.
  *  Chaque sorte d'étiquette a sa forme : lettre carrée et claire, coordonnées petites, coût rond, gain allongé. */
@@ -70,7 +72,7 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
     if (recit || restes.length) {
       if (recit) recit.debut ??= maintenant;
       if (recit && maintenant - recit.debut! >= recit.total) recit = null;
-      restes = restes.filter((g) => maintenant < g.debut + ANNONCE);
+      restes = restes.filter((g) => maintenant < g.debut + (g.duree ?? ANNONCE));
       const instant = recit ? recit.a(maintenant - recit.debut!) : repos(situation.vue, derniere);
       composer({ ...instant, annonces: [...restes.filter((g) => maintenant >= g.debut).map((g) => g.annonce), ...instant.annonces] });
       if (recit || restes.length) demander();
@@ -191,7 +193,8 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
       if (situation?.seq !== nouvelle.seq) {
         // Un saut dans la relecture, lui, n'a plus rien à voir avec les gains affichés.
         const debut = recit?.debut;
-        restes = debut != null && nouvelle.seq === situation!.seq + 1 ? [...restes, ...recit!.gains.map((g) => ({ ...g, debut: debut + g.debut }))] : [];
+        if (nouvelle.seq !== (situation?.seq ?? 0) + 1) restes = [];
+        else if (debut != null) restes = [...restes, ...recit!.gains.map((g) => ({ ...g, debut: debut + g.debut }))];
         recit = derniere = null;
       }
       situation = nouvelle;
@@ -203,8 +206,14 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
     animer(evenements: Evenement[]) {
       if (!rendu || detruit || !situation) return;
       derniere = evenements.find((e) => e.type === "tuile_posee")?.case ?? derniere;
-      if (calme.matches) return composer(repos(situation.vue, derniere));
-      recit = { ...raconter(situation.vue, evenements), debut: null };
+      const suite = raconter(situation.vue, evenements);
+      if (calme.matches || document.hidden) {
+        // Sans mouvement : le plateau est déjà à jour, et les gains s'affichent sur place le temps d'être lus.
+        if (!document.hidden) restes = [...restes, ...suite.gains.map((g) => ({ ...g, debut: performance.now(), duree: GAIN_IMMOBILE }))];
+        composer(repos(situation.vue, derniere));
+        return demander();
+      }
+      recit = { ...suite, debut: null };
       demander();
     },
     detruire() {

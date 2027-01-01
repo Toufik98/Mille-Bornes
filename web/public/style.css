@@ -123,12 +123,13 @@ form button { display: block; margin-top: .5rem; }
 .scores, .journal { margin-top: .5rem; } .scores tbody { font-size: .9rem; } .scores thead th { font-size: .75rem; } .scores th, .scores td { padding-inline: .1rem; } .journal h2 { margin: .5rem 0; } .journal ol { margin: 0; padding-left: 2rem; }
 
 /* Plateau à plat et bouton du relief : une bande libre au-dessus, pour ne couvrir aucune case. */
-@media (max-width: 59.99rem) {
+@media (max-width: 59.99rem) and (max-aspect-ratio: 1199/1000) {
+  .plateau.relief { height: min(94vw + 3.4rem, max(20rem, 100svh - 17.5rem)); }
   .scene:has(> .bascule:not([hidden])) > .plateau:not(.relief) { padding-top: 2.75rem; } .plateau:not(.relief) + .bascule { top: .125rem; }
   .scene:has(> .bascule:not([hidden])) .plateau2d { max-height: max(18rem, calc(100svh - 20.5rem)); }
 }
 /* Partie guidée sur un écran peu haut : les équipages passent sous les choix et le plateau se réduit, sans descendre sous 44 px par case. */
-@media (max-width: 59.99rem) and (max-height: 50rem) {
+@media (max-width: 59.99rem) and (max-aspect-ratio: 1199/1000) and (max-height: 50rem) {
   .lecon:not(:empty) ~ .vue { display: flex; flex-direction: column; }
   .lecon:not(:empty) ~ .vue > :is(.equipages, .mots) { order: 1; }
   .corps > .lecon p { margin: 0; font-size: .875rem; line-height: 1.3; } .corps > .lecon { padding-block: .25rem; } .corps > .lecon button { min-height: 2rem; }
@@ -139,6 +140,26 @@ form button { display: block; margin-top: .5rem; }
   .lecon:not(:empty) ~ .vue .plateau:not(.relief) + .bascule { position: static; order: 1; align-self: start; margin-top: .5rem; }
 }
 
+/* En paysage, ou agrandi sur un écran large : le plateau garde toute la hauteur à gauche, la page ne défile qu'à droite. */
+@media (min-aspect-ratio: 6/5) and (max-width: 59.99rem), (min-aspect-ratio: 6/5) and (max-height: 37.5rem) {
+  body:has(> main:is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture])) { display: grid; grid-template-columns: min(112.4svh, 100vw - 20.5rem) minmax(0, 1fr); grid-template-rows: repeat(24, auto) 1fr; column-gap: 1rem; padding-right: 1rem; }
+  main:is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]), :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) :is(.corps, .vue, .scene) { display: contents; }
+  body:has(> main:is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture])) > header, :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) > *, :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) :is(.corps, .vue, .scene) > * { grid-column: 2; min-width: 0; }
+  body:has(> main:is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture])) > header { padding-inline: 0; }
+  :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .scene > .plateau { grid-column: 1; grid-row: 1 / -1; align-self: start; position: sticky; top: 0; height: 100svh; margin: 0; }
+  :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .plateau:not(.relief) { display: grid; align-items: center; } :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .plateau2d { max-height: 100svh; }
+  :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .bascule { position: static; justify-self: start; }
+  :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .composeur { position: static; margin-inline: 0; padding-inline: 0; border: 0; }
+  .lecon:not(:empty) ~ .vue > :is(.equipages, .bascule, .mots), .lecon:not(:empty) ~ .vue > .scene > .bascule, .lecon:not(:empty) ~ :is(.scores, .journal) { order: 1; }
+}
+/* Texte très agrandi sur un écran étroit : rien ne reste collé, et chaque commande passe à la ligne au lieu de se serrer. */
+@media (max-width: 17rem) {
+  .composeur { position: static; }
+  .equipages, .seul .reglages, .listes p { grid-template-columns: minmax(0, 1fr); }
+  .composeur .reglages, .vents, .actions { flex-wrap: wrap; } .vents, #valider { flex: 1 1 100%; }
+  .vents label { flex: 1 1 auto; min-width: min-content; padding-inline: .4rem; } .tourner, #annuler { flex: 1; }
+}
+
 /* --- Accueil --- */
 [data-ecran=accueil] h1 { margin: .25rem 0 0; font-size: 2.25rem; letter-spacing: -.02em; } .accroche { margin: 0 0 .5rem; font-size: 1.0625rem; }
 .exemple { margin: .5rem -1rem 1rem; } .exemple .plateau2d { max-height: 16.5rem; }
@@ -147,7 +168,8 @@ form button { display: block; margin-top: .5rem; }
 .etapes { display: grid; gap: .75rem; margin: 1rem 0; padding: 0; list-style: none; } .etapes li { display: grid; grid-template-columns: 2.75rem 1fr; gap: 0 .75rem; align-items: center; }
 .etapes svg { grid-row: span 2; width: 2.75rem; height: 2.75rem; } .etapes b { align-self: end; } .etapes span { align-self: start; }
 
-@media (min-width: 60rem) {
+@media (min-width: 60rem) and (min-height: 37.51rem) {
+  .plateau.relief { aspect-ratio: 1; max-height: calc(100svh - 2rem); }
   main:is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture], [data-ecran=accueil]) { max-width: 76rem; }
   main:is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .corps { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: repeat(14, auto) 1fr; column-gap: 1.5rem; }
   .corps > *, .vue > * { grid-column: 2; min-width: 0; }

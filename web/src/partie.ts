@@ -50,8 +50,8 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
       const ouvre = !message.vue.fin && ecran !== "partie";
       if (ouvre) montrerPartie();
       afficher();
-      // Sur un téléphone, le plateau et le choix occupent tout l'écran : y venir dès le début.
-      if (ouvre && matchMedia("(max-width: 59.99rem)").matches) corps.scrollIntoView();
+      // Sur un petit écran, le plateau et le choix occupent toute la place : y venir dès le début.
+      if (ouvre && matchMedia("(max-width: 59.99rem), (max-height: 37.5rem)").matches) tour.parentElement!.scrollIntoView();
       if (joue) {
         ecrire(alerte, "");
         raconter();

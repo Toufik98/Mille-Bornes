@@ -2,7 +2,7 @@
 import { type Case, memeCase, type Tuile } from "../contrat.ts";
 import type { Preparation } from "../plateau.ts";
 import type { Situation } from "../vue.ts";
-import { bande, contour, equipage, EQUIPAGES, pastille, socle, terrain, tuile } from "./formes.ts";
+import { bande, cible, contour, equipage, EQUIPAGES, pastille, socle, terrain, tuile } from "./formes.ts";
 import { angle, centre, estIle, estPort, HAUT, lieuBalise, lieuPion, type Point, PORT, sol } from "./geometrie.ts";
 import type { Instant } from "./recit.ts";
 import type { Lieu, Rendu } from "./trois.ts";
@@ -25,6 +25,7 @@ export function creerScene(rendu: Rendu, iles: Case[]) {
   const choisies = rendu.calque(contour(true), { max: 2 });
   const trajet = rendu.calque(bande(0.17), { max: MAX_CASES, dessus: true });
   const etapes = rendu.calque(pastille(), { max: MAX_CASES, dessus: true });
+  const visee = rendu.calque(cible(), { max: 1, dessus: true });
   fixe([{ ou: [0, 0, 0] }]);
 
   const sur = (c: Case, plus = 0): Point => { const [x, z] = centre(c); return [x, sol(c, iles) + plus, z]; };
@@ -34,7 +35,7 @@ export function creerScene(rendu: Rendu, iles: Case[]) {
     return { ou: [x!, y, z!], angle: Math.atan2(dz, dx), taille: [Math.max(1e-3, Math.hypot(dx, dz) * part), 1, 1] };
   };
 
-  return (instant: Instant, { vue, siege: moi }: Situation, preparation: Preparation | null): void => {
+  return (instant: Instant, { vue, siege: moi }: Situation, preparation: Preparation | null, viser: Case | null): void => {
     const pose = preparation?.pose ?? null, aPoser = pose && vue.offre[pose.place];
     const visibles = aPoser
       ? [...instant.tuiles.filter((t) => !memeCase(t.case, pose.case)), { case: pose.case, tuile: aPoser, dir: pose.dir, taille: 1 }]
@@ -84,6 +85,7 @@ export function creerScene(rendu: Rendu, iles: Case[]) {
     proposees((preparation?.possibles ?? []).map((p) => ({ ou: bord(p.case), teinte: CHOIX })));
     derniere(instant.derniere ? [{ ou: bord(instant.derniere), teinte: BLANC }] : []);
     choisies([...(pose ? [pose.case] : []), ...pas.slice(-1)].map((c) => ({ ou: bord(c), teinte: CHOIX })));
+    visee(viser ? [{ ou: bord(viser), teinte: BLANC }] : []);
     const depart = vue.actif === null ? null : vue.joueurs[vue.actif]!.case;
     const chemin = depart && pas.length ? [depart, ...pas] : [];
     trajet(chemin.slice(1).map((c, i) => ({ ...entre(centre(chemin[i]!), centre(c), HAUT.ile), teinte: CHOIX })));

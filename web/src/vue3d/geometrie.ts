@@ -30,6 +30,12 @@ export function lieuBalise(c: Case, siege: number): [x: number, z: number] {
   return [x + 0.66 * Math.cos(a), z + 0.66 * Math.sin(a)];
 }
 
+/** Lettre d'une île : la colonne ouest, qui ne porte jamais de balise. */
+export function lieuLettre(c: Case): Point {
+  const [x, z] = centre(c);
+  return [x - 0.62, HAUT.balise, z];
+}
+
 /** Place d'un équipage. À plusieurs, chaque siège a son coin ; seul sur un vent, il se tient à l'arrière de la flèche. */
 export function lieuPion(c: Case, siege: number, seul: boolean, vent: number | null): [x: number, z: number, taille: number] {
   const [x, z] = centre(c);

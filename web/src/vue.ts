@@ -21,6 +21,10 @@ export interface Situation {
   noms: string[];
   /** La personne peut composer un coup : c'est son tour et rien n'est en attente. */
   jouable: boolean;
+  /** Ce qui se passe quand on ne peut pas composer : la même phrase que dans la ligne du haut. */
+  attente?: string;
+  /** Siège mis en avant sur le plateau pendant qu'un coup se joue ; sinon, celui dont c'est le tour. */
+  enAvant?: number | null;
   /** Coup que le guide conseille : le composeur en tire la case à viser. Absent hors de la partie guidée. */
   visee?: Visee | null;
 }
@@ -35,9 +39,10 @@ export interface Commandes {
 }
 
 export interface VuePlateau {
-  /** Montre cette situation, sans animation. Appelée aussi quand seul `jouable` change. */
-  afficher(situation: Situation): void;
-  /** Montre ce qui vient de changer. Appelée juste après `afficher`. */
+  /** Montre cette situation, sans animation. Appelée aussi quand seul `jouable` change.
+   *  `auPlateau` : celle du plateau, en avance d'un coup sur le reste de l'écran tant que ce coup se joue. */
+  afficher(situation: Situation, auPlateau?: Situation): void;
+  /** Le plateau montre ce qui vient de changer. Appelée juste après `afficher`. */
   animer(evenements: Evenement[]): void;
   /** Retire tout et arrête tout. */
   detruire(): void;

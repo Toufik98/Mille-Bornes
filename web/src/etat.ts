@@ -29,13 +29,7 @@ export class Etat {
     return this.#fin === null ? null : Math.max(0, this.#fin - this.#maintenant());
   }
 
-  get aMoi(): boolean {
-    return this.partie !== null && this.partie.vue.actif === this.partie.siege;
-  }
-
-  /** L'automate tient ma place : je peux la reprendre. */
-  get remplace(): boolean {
-    const p = this.partie;
-    return p !== null && p.vue.fin === null && p.vue.joueurs[p.siege]?.automate === true;
-  }
 }
+
+/** L'automate tient ma place dans cet état : je peux la reprendre. */
+export const remplace = (p: MessageEtat): boolean => p.vue.fin === null && p.vue.joueurs[p.siege]?.automate === true;

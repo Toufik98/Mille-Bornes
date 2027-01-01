@@ -10,10 +10,6 @@ import { iconeEquipage, iconeTuile } from "./vue2d/formes.ts";
 import { creerPlateau2d } from "./vue2d/index.ts";
 import type { Commandes, FabriqueVue, Situation } from "./vue.ts";
 
-/** Durée laissée à un coup avant de montrer le suivant : la réponse de l'automate arrive sinon trop vite. */
-const aLire = (evenements: Evenement[]): number =>
-  evenements.reduce((ms, e) => ms + (e.type === "pas" ? 280 : e.type === "balise" ? 250 : 0), 300);
-
 /** `relief` : adresse du module 3D, ou null s'il n'est pas livré. */
 export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null): FabriqueVue => (conteneur, t, commandes) => {
   const p = TEXTES_PLATEAU[langue];
@@ -26,15 +22,13 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
   conteneur.classList.add("vue");
   remplir(conteneur, equipages, el("div", { class: "scene" }, cadre, bascule, sansRelief), composeur.racine, el("details", { class: "mots" }, el("summary", {}, p.mots), mots));
 
-  const calme = matchMedia("(prefers-reduced-motion: reduce)");
   let plateau: Plateau;
   let enRelief = false;
   let demande = 0;
   let detruit = false;
   let montree: Situation | null = null;
-  /** États reçus pendant qu'un coup se joue à l'écran. */
-  let file: { situation: Situation; evenements: Evenement[] | null }[] = [];
-  let minuterie: ReturnType<typeof setTimeout> | undefined;
+  /** Situation du plateau : la même, sauf pendant qu'il joue un coup. */
+  let auPlateau: Situation | null = null;
 
   const gestes = { toucher: (c: Case) => composeur.toucher(c), abandonner: () => { void basculer(false); refuserRelief(); } };
   /** Le panneau du tour peut couvrir le bas du plateau : la raison s'écrit aussi dedans, à la place de la consigne, jusqu'au geste suivant. */
@@ -46,7 +40,7 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
     montrerPlateau();
   };
   function montrerPlateau(): void {
-    if (montree) plateau.montrer(montree, composeur.preparation, composeur.reperes);
+    if (auPlateau) plateau.montrer(auPlateau, composeur.preparation, composeur.reperes);
   }
 
   /** Le bouton peut être plus bas que le plateau : après l'avoir touché, revoir ce qui a changé. */
@@ -79,9 +73,10 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
     ecrire(bascule, enRelief ? p.plat : p.relief);
   }
 
-  function montrer(situation: Situation): void {
+  function montrer(situation: Situation, surPlateau: Situation): void {
     const nouvelle = montree?.vue !== situation.vue;
     montree = situation;
+    auPlateau = surPlateau;
     if (nouvelle) {
       remplir(equipages, ...situation.vue.joueurs.map((_, siege) => decrireEquipage(situation, siege, p)));
       remplir(mots, ...decrire(situation, t, p));
@@ -89,37 +84,15 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
     composeur.recevoir(situation);
     montrerPlateau();
   }
-  function jouer(evenements: Evenement[]): void {
-    plateau.animer(evenements);
-    if (calme.matches || montree!.siege === null) return;
-    minuterie = setTimeout(() => {
-      minuterie = undefined;
-      const suite = file.shift();
-      if (!suite) return;
-      montrer(suite.situation);
-      if (suite.evenements) jouer(suite.evenements);
-      else if (file.length) jouer([]);
-    }, aLire(evenements));
-  }
 
   poserPlateau(creerPlateau2d);
   if (relief && memoire.lire("plateau") === "3d") void basculer(true);
 
   return {
-    afficher(situation) {
-      const derniere = file.at(-1);
-      if (derniere?.situation.seq === situation.seq) derniere.situation = situation;
-      else if (minuterie !== undefined && situation.seq !== montree!.seq) file.push({ situation, evenements: null });
-      else montrer(situation);
-    },
-    animer(evenements) {
-      const derniere = file.at(-1);
-      if (derniere) derniere.evenements = evenements;
-      else jouer(evenements);
-    },
+    afficher: (situation, surPlateau = situation) => montrer(situation, surPlateau),
+    animer: (evenements: Evenement[]) => plateau.animer(evenements),
     detruire() {
       detruit = true;
-      clearTimeout(minuterie);
       plateau.detruire();
       conteneur.classList.remove("vue");
       conteneur.replaceChildren();
@@ -162,8 +135,11 @@ class Composeur {
   readonly #p: TextesPlateau;
   readonly #commandes: Commandes;
   readonly #change: () => void;
-  readonly #consigne = el("p", { class: "consigne", role: "status", tabindex: -1 });
-  readonly #bilan = el("p", { class: "bilan", role: "status" });
+  readonly #consigne = el("p", { class: "consigne", tabindex: -1 });
+  readonly #bilan = el("p", { class: "bilan" });
+  /** Réponse à un geste, pour le lecteur d'écran. Le passage d'un tour à l'autre, lui, est dit par l'écran de partie. */
+  readonly #reponseDite = el("p", { class: "lecteur", role: "status" });
+  #geste = false;
   /** Message qui prend la place de la consigne jusqu'au geste suivant. */
   #avis = "";
   readonly #sens = el("span", { class: "lecteur", role: "status" });
@@ -206,7 +182,7 @@ class Composeur {
       el("p", {}, el("label", { for: "case" }, t.casePose), this.#case),
       el("p", {}, el("label", { for: "destination" }, p.destination), this.#destination, this.#yAller));
     this.racine = el("section", { class: "composeur", "aria-labelledby": "votre-tour", hidden: true },
-      el("h2", { id: "votre-tour", class: "lecteur" }, t.votreTour), el("div", { class: "dit" }, this.#consigne, this.#bilan), this.#reglages, this.#listes,
+      el("h2", { id: "votre-tour", class: "lecteur" }, t.votreTour), el("div", { class: "dit" }, this.#consigne, this.#bilan), this.#reponseDite, this.#reglages, this.#listes,
       el("div", { class: "actions" }, this.#ouvrirListes, this.#annuler, this.#valider));
   }
 
@@ -249,6 +225,7 @@ class Composeur {
     this.racine.hidden = s.siege === null || s.vue.fin !== null;
     if (this.racine.hidden) return;
     if (nouveau) {
+      this.#geste = false;
       this.#avis = "";
       this.#place = Math.max(0, s.vue.offre.findIndex((x) => x !== null));
       this.#ou = this.#reponse = null;
@@ -268,15 +245,20 @@ class Composeur {
     if (!this.#jouable) return;
     if (!this.#ou) {
       if (this.#s!.vue.poses.some((x) => memeCase(x, c))) this.#poser(c);
-      else ecrire(this.#consigne, this.#raison(c));
+      else this.#repondre(this.#raison(c));
     } else if (this.#reponse) {
       const vers = this.#reponse.atteignables.find((a) => memeCase(a.case, c));
       if (vers) this.#aller(vers.par);
-      else ecrire(this.#consigne, this.#p.consigne.loin);
+      else this.#repondre(this.#p.consigne.loin);
     }
   }
 
-  /** Message qui ne vient pas d'un geste sur le plateau. */
+  #repondre(texte: string): void {
+    this.#avis = "";
+    ecrire(this.#consigne, texte);
+    ecrire(this.#reponseDite, texte);
+  }
+  /** Message qui ne vient pas d'un geste sur le plateau. Il est annoncé là où il est écrit en entier. */
   prevenir(texte: string): void {
     this.#avis = texte;
     if (this.#s && !this.racine.hidden) this.#afficher();
@@ -322,6 +304,7 @@ class Composeur {
   }
 
   #poser(c: Case | null): void {
+    this.#geste = true;
     this.#avis = "";
     this.#ou = c;
     this.#reponse = null;
@@ -369,7 +352,7 @@ class Composeur {
     if (!reponse || seq !== this.#s!.seq || !this.#ou) return;
     if (reponse.type === "refus") {
       if (raccourcir && reponse.motif && this.#trajet.length) return this.#poser(this.#ou);
-      return ecrire(this.#consigne, direRefus(this.#t, reponse.code, reponse.motif));
+      return this.#repondre(direRefus(this.#t, reponse.code, reponse.motif));
     }
     this.#reponse = reponse;
     this.#afficher();
@@ -386,8 +369,7 @@ class Composeur {
     const part = this.#trajet.length > 0;
     ecrire(this.#valider, part ? p.partir : p.rester(s.regles.gain_conserver));
     if (!jouable) {
-      const actif = s.vue.actif;
-      ecrire(this.#consigne, actif === null || actif === s.siege ? this.#t.coupEnvoye : this.#t.aLui(s.noms[actif]!));
+      ecrire(this.#consigne, s.attente ?? "");
       ecrire(this.#bilan, "");
     } else if (!this.#ou) {
       ecrire(this.#consigne, p.consigne.pose);
@@ -398,6 +380,7 @@ class Composeur {
       ecrire(this.#bilan, part ? p.bilan(r.cout, r.reste, r.score.total, r.score.total - moi.score.total) : "");
     }
     if (this.#avis) ecrire(this.#consigne, this.#avis);
+    ecrire(this.#reponseDite, jouable && this.#geste ? `${this.#consigne.textContent} ${this.#bilan.textContent}`.trim() : "");
     this.#case.value = this.#ou ? String(s.vue.poses.findIndex((c) => memeCase(c, this.#ou!))) : "";
     const choix = (r?.atteignables ?? []).map((a, i) => ({ a, i, ile: estIle(s.vue, a.case) })).sort((x, y) => Number(y.ile) - Number(x.ile) || x.a.cout - y.a.cout);
     remplir(this.#destination, ...choix.map(({ a, i }) => el("option", { value: i }, p.option(direCase(this.#t, a.case, s.vue.iles), a.cout))));

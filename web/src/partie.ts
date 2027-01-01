@@ -1,13 +1,14 @@
 /** Un salon, de l'attente à l'écran de fin. Le plateau lui-même est confié à une vue (vue.ts). */
-import { type Ecran, direTour, lienACopier, nommer, nomsDesSieges, type Page, tableauDesScores } from "./communs.ts";
-import type { MessageRefus } from "./contrat.ts";
+import { annonces, type Ecran, direTour, lienACopier, nommer, nomsDesSieges, type Page, tableauDesScores } from "./communs.ts";
+import type { MessageEtat, MessageRefus } from "./contrat.ts";
+import { Deroulement } from "./deroulement.ts";
 import { ecrire, el, remplir } from "./dom.ts";
-import { Etat } from "./etat.ts";
+import { Etat, remplace } from "./etat.ts";
 import { conseiller } from "./guide.ts";
 import { creerPartie, type EtatLiaison, lancerPartie, Liaison, Refus } from "./liaison.ts";
 import { noterPlace, oublierPlace } from "./memoire.ts";
 import { direCoup, direRefus } from "./textes.ts";
-import type { FabriqueVue, VuePlateau } from "./vue.ts";
+import type { FabriqueVue, Situation, VuePlateau } from "./vue.ts";
 
 const COUPS_AU_JOURNAL = 8;
 const BIENTOT_MS = 10_000;
@@ -26,18 +27,19 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
   const liaisonBouton = el("button", { type: "button", hidden: true, onclick: () => liaison.reessayer() });
   const alerte = el("p", { role: "alert", class: "alerte" });
   const corps = el("div", { class: "corps" });
-  remplir(racine, titre, el("div", { class: "liaison" }, liaisonDit, liaisonBouton), alerte, corps);
+  /** La seule voix du jeu : le coup qui vient de finir, puis à qui le tour, puis la leçon. */
+  const voix = annonces();
+  remplir(racine, titre, el("div", { class: "liaison" }, liaisonDit, liaisonBouton), alerte, corps, voix.racine);
 
   // Parties de l'écran de jeu, gardées d'un état à l'autre.
-  const tour = el("p", { role: "status", class: "tour" });
+  const numero = el("span"), qui = el("span", { class: "qui" });
+  const tour = el("p", { class: "tour" }, numero, " ", qui);
   const temps = el("p", { class: "temps" });
-  const bientot = el("p", { role: "status", class: "lecteur" });
   const remplacement = el("div", { class: "alerte" });
   const lecon = el("div", { class: "lecon" });
   const scores = el("div", { class: "scores" });
   const plateau = el("div");
   const journal = el("ol", { reversed: true });
-  const dernierCoup = el("p", { role: "status", class: "lecteur" });
 
   const liaison = new Liaison(code, page.jeton, {
     salon(message) {
@@ -46,19 +48,9 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
       if (!message.lance) montrerSalon();
     },
     etat(message) {
-      const joue = etat.recevoir(message);
+      if (etat.recevoir(message)) ecrire(alerte, "");
       prevenu = false;
-      if (message.vue.fin && ecran !== "fin") montrerFin();
-      const ouvre = !message.vue.fin && ecran !== "partie";
-      if (ouvre) montrerPartie();
-      afficher();
-      // Sur un petit écran, le plateau et le choix occupent toute la place : y venir dès le début.
-      if (ouvre && matchMedia("(max-width: 59.99rem), (max-height: 37.5rem)").matches) tour.parentElement!.scrollIntoView();
-      if (joue) {
-        ecrire(alerte, "");
-        raconter();
-        vuePlateau?.animer(message.evenements);
-      }
+      deroulement.recevoir(message);
     },
     refus(refus: MessageRefus) {
       ecrire(alerte, direRefus(t, refus.code, refus.motif));
@@ -66,6 +58,30 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
     },
     liaison: montrerLiaison,
   }, page.memoire);
+
+  const calme = matchMedia("(prefers-reduced-motion: reduce)");
+  const deroulement = new Deroulement({
+    jouer(coup) {
+      afficher();
+      vuePlateau?.animer(coup.evenements);
+    },
+    raconter(coup) {
+      const { fin } = deroulement.montre!.vue;
+      const ouvre = ecran !== (fin ? "fin" : "partie");
+      if (ouvre && fin) montrerFin();
+      else if (ouvre) montrerPartie();
+      const phrase = coup ? noter(coup) : "";
+      afficher();
+      // Sur un petit écran, le plateau et le choix occupent toute la place : y venir dès le début.
+      if (ouvre && !fin && matchMedia("(max-width: 59.99rem), (max-height: 37.5rem)").matches) tour.parentElement!.scrollIntoView();
+      const suite = fin ? corps.querySelector(".resultats")!.textContent! : [dire(), lecon.querySelector("p")?.textContent ?? ""].filter(Boolean).join(" ");
+      const cle = `${fin ? "" : deroulement.montre!.vue.numero} ${suite}`;
+      // Une présence qui change ne répète pas ce qui a déjà été dit.
+      if (coup || cle !== dejaDit) voix.dire([phrase, suite].filter(Boolean).join(" "));
+      dejaDit = cle;
+    },
+  }, () => calme.matches || document.hidden);
+  let dejaDit = "";
 
   function montrerLiaison(e: EtatLiaison): void {
     const texte = e.sorte === "ouverte" ? ""
@@ -78,11 +94,12 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
     ecrire(liaisonBouton, e.sorte === "finie" ? t.liaison.rouvrir : t.liaison.essayer);
     if (e.sorte === "finie" && (e.raison === "inconnu" || e.raison === "partie_illisible")) {
       oublierPlace(page.memoire, code);
+      deroulement.fermer();
       vuePlateau?.detruire();
       vuePlateau = null;
       ecran = null;
       remplir(corps, el("p", {}, el("a", { href: page.adresse("") }, t.accueil)));
-    } else if (etat.partie) afficher();
+    } else afficher();
   }
 
   function changer(nouveau: typeof ecran, texte: string): void {
@@ -140,67 +157,85 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
 
   function montrerPartie(): void {
     changer("partie", t.titre);
-    remplir(corps, el("div", { class: "etat" }, tour, temps), bientot, remplacement, lecon, plateau, scores, el("section", { class: "journal" }, el("h2", {}, t.journal), dernierCoup, journal));
+    remplir(corps, el("div", { class: "etat" }, tour, temps), remplacement, lecon, plateau, scores, el("section", { class: "journal" }, el("h2", {}, t.journal), journal));
     creerPlateau();
   }
 
+  const jouable = ({ vue, siege }: MessageEtat): boolean => !deroulement.enCours && !liaison.coupEnAttente && vue.actif === siege && !remplace(deroulement.montre!);
+
+  /** À qui le tour, d'après l'état raconté : la même phrase en haut, dans le panneau et au lecteur d'écran. */
+  function dire(): string {
+    const partie = deroulement.montre!, { vue, siege } = partie, coup = deroulement.enCours;
+    if (jouable(partie)) return t.aVous;
+    if (vue.actif === siege && (liaison.coupEnAttente || coup?.origine === "joueur")) return t.coupEnvoye;
+    return vue.actif === null ? "" : t.aLui(nomsDesSieges(page, vue, siege)[vue.actif]!);
+  }
+
+  function situation(partie: MessageEtat): Situation {
+    const { seq, vue, regles, siege } = partie;
+    return { seq, vue, regles, siege, noms: nomsDesSieges(page, vue, siege), jouable: jouable(partie), attente: dire(), enAvant: deroulement.montre!.vue.actif };
+  }
+
+  /** Tout l'écran vient de l'état raconté ; seul le plateau est en avance, le temps de jouer un coup. */
   function afficher(): void {
-    const partie = etat.partie;
+    const partie = deroulement.montre;
     if (!partie || !ecran || ecran === "salon") return;
-    const { vue, regles, siege } = partie;
-    const noms = nomsDesSieges(page, vue, siege);
-    remplir(scores, tableauDesScores(page, vue, noms, partie.presents));
-    const enAttente = liaison.coupEnAttente;
+    const { vue, regles } = partie;
+    const montree = situation(partie);
+    remplir(scores, tableauDesScores(page, vue, montree.noms, partie.presents));
     const conseil = ecran === "partie" && guidee && etat.salon?.mode === "guide" ? conseiller(partie, t) : null;
     if (ecran === "partie") {
-      ecrire(tour, `${direTour(t, vue, regles)}. ${enAttente ? t.coupEnvoye : etat.aMoi && !etat.remplace ? t.aVous : t.aLui(noms[vue.actif!]!)}`);
-      if (etat.remplace !== remplacement.hasChildNodes()) {
-        remplir(remplacement, ...(etat.remplace
+      ecrire(numero, direTour(t, vue, regles));
+      ecrire(qui, dire());
+      if (remplace(partie) !== remplacement.hasChildNodes()) {
+        remplir(remplacement, ...(remplace(partie)
           ? [el("p", {}, t.remplace), el("button", { type: "button", onclick: () => liaison.reprendre() }, t.reprendre)] : []));
       }
       if ((conseil?.texte ?? "") !== (lecon.firstChild?.textContent ?? "")) {
-        remplir(lecon, ...(conseil ? [el("p", { role: "status" }, conseil.texte),
+        remplir(lecon, ...(conseil ? [el("p", {}, conseil.texte),
           el("button", { type: "button", onclick: () => { guidee = false; page.memoire.ecrire("guide", code); afficher(); titre.focus(); } }, t.guide.passer)] : []));
       }
       battre();
     }
-    vuePlateau?.afficher({ seq: partie.seq, vue, regles, siege, noms, jouable: etat.aMoi && !etat.remplace && !enAttente, visee: conseil?.visee ?? null });
+    montree.visee = conseil?.visee ?? null;
+    vuePlateau?.afficher(montree, deroulement.enCours ? situation(deroulement.enCours) : montree);
   }
 
-  function raconter(): void {
-    const { evenements, origine, vue, siege, seq } = etat.partie!;
+  /** Ajoute le coup au journal et rend sa phrase. */
+  function noter({ evenements, origine, vue, siege, seq }: MessageEtat): string {
     const auteur = (seq - 1) % vue.joueurs.length;
     const phrase = direCoup(t, evenements, nomsDesSieges(page, vue, siege), auteur, origine!, vue.iles);
-    ecrire(dernierCoup, phrase);
     journal.prepend(el("li", { value: seq }, phrase));
     while (journal.children.length > COUPS_AU_JOURNAL) journal.lastChild!.remove();
+    return phrase;
   }
 
-  /** Temps restant, d'après la durée reçue : voir etat.ts. */
+  /** Temps restant, d'après la durée reçue : voir etat.ts. Il compte pour le dernier état reçu : rien tant qu'un coup se joue encore. */
   function battre(): void {
-    const reste = etat.partie?.vue.fin ? null : etat.reste;
+    const reste = deroulement.enCours || etat.partie?.vue.fin ? null : etat.reste;
     ecrire(temps, reste === null ? "" : t.reste(Math.ceil(reste / 1000)));
-    if (reste !== null && reste < BIENTOT_MS && etat.aMoi && !prevenu) {
+    if (reste !== null && reste < BIENTOT_MS && !prevenu && jouable(deroulement.montre!)) {
       prevenu = true;
-      ecrire(bientot, t.bientot);
-    } else if (!prevenu) ecrire(bientot, "");
+      voix.dire(t.bientot);
+    }
   }
 
   // --- Fin ---
 
   function montrerFin(): void {
-    const { vue, siege, relecture } = etat.partie!;
+    const { vue, siege, relecture } = deroulement.montre!;
     changer("fin", t.fini);
     const { gagnants } = vue.fin!;
     const recherche = `?relecture=${relecture}`;
     remplir(corps,
-      el("p", { class: "resultat" }, gagnants.includes(siege) && gagnants.length === 1 ? t.gagne : t.gagnant(gagnants.map((g) => nomsDesSieges(page, vue, siege)[g]!))),
+      el("div", { class: "resultats" },
+        el("p", { class: "resultat" }, gagnants.includes(siege) && gagnants.length === 1 ? t.gagne : t.gagnant(gagnants.map((g) => nomsDesSieges(page, vue, siege)[g]!)))),
       el("div", { class: "choix suites" },
         el("button", { type: "button", class: "principal", id: "rejouer", onclick: () => void rejouer() }, { solo: t.rejouer, guide: t.vraiePartie, salon: t.nouveauSalon }[etat.salon!.mode]),
         relecture && el("a", { href: page.adresse(recherche), class: "bouton", onclick: suivre(page, recherche) }, t.revoir),
         el("a", { href: page.adresse(""), class: "bouton", onclick: suivre(page, "") }, t.accueil)),
       relecture && lienACopier(page, "lien-relecture", t.lienRelecture, recherche),
-      plateau, scores, el("section", { class: "journal" }, el("h2", {}, t.journal), dernierCoup, journal));
+      plateau, scores, el("section", { class: "journal" }, el("h2", {}, t.journal), journal));
     creerPlateau();
   }
 
@@ -224,11 +259,16 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
   const horloge = setInterval(battre, 500);
   const revenir = () => liaison.reessayer();
   addEventListener("online", revenir);
+  // Onglet caché : les minuteries y sont ralenties. Tout ce qui se joue finit tout de suite, l'écran est à jour au retour.
+  const cacher = () => { if (document.hidden) deroulement.presser(); };
+  document.addEventListener("visibilitychange", cacher);
   liaison.ouvrir();
   return {
     fermer() {
       clearInterval(horloge);
       removeEventListener("online", revenir);
+      document.removeEventListener("visibilitychange", cacher);
+      deroulement.fermer();
       liaison.fermer();
       vuePlateau?.detruire();
     },

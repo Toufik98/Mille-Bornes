@@ -41,6 +41,22 @@ test("à quatre, 360 × 640 : le tableau relie chaque forme à son nom, sans dé
   }
 });
 
+for (const langue of ["fr", "en"] as const) for (const large of [false, true]) {
+  test(`salon, 360 × 640, ${langue}${large ? ", police large" : ""} : le plateau ne bouge pas d'un tour à l'autre`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const tous = LARGES.map((e) => joueur(e, 20)), s = await ouvrirPlace(page, langue, vue(1, tous), "salon");
+    if (large) await elargir(page);
+    const hauts = new Set<number>();
+    for (let seq = 1; seq <= 12; seq++) {
+      s.etat(seq, vue(seq + 1, tous), "joueur", [], { echeance: 59_000 });
+      await expect(page.locator(".tour")).toContainText(new RegExp(` ${seq + 1} `));
+      await expect(page.locator(".temps")).not.toBeEmpty();
+      hauts.add(await page.evaluate(() => Math.round(document.querySelector(".plateau")!.getBoundingClientRect().top + scrollY)));
+    }
+    expect([...hauts]).toHaveLength(1);
+  });
+}
+
 test("gains : chaque pastille contient son texte, et deux îles voisines n'en superposent pas", async ({ page }) => {
   await page.goto("./");
   for (const large of [false, true]) for (const langue of ["fr", "en"]) {

@@ -133,16 +133,16 @@ test("deux navigateurs : partie entière, serveur tué au milieu, page rechargé
   expect(finales).toEqual(await cases(b));
 
   await a.getByRole("link", { name: "Revoir la partie" }).click();
-  await expect(a.getByText("Avant le premier coup")).toBeVisible();
+  await expect(a.locator("main > p").filter({ hasText: "Avant le premier coup" })).toBeVisible();
   await a.getByRole("button", { name: "Coup suivant" }).click();
-  await expect(a.getByText(/^Coup 1 sur /)).toBeVisible();
+  await expect(a.locator("main > p").filter({ hasText: /^Coup 1 sur / })).toBeVisible();
   await a.getByRole("button", { name: "Fin" }).click();
   expect(await cases(a)).toEqual(finales);
   expect(await debordement(a)).toBeLessThanOrEqual(0);
   // Le lien suffit à une personne qui n'a pas joué.
   const c = await nouvelle(autre);
   await c.goto(a.url());
-  await expect(c.getByText("Avant le premier coup")).toBeVisible();
+  await expect(c.locator("main > p").filter({ hasText: "Avant le premier coup" })).toBeVisible();
   await autre.close();
 });
 
@@ -160,7 +160,7 @@ test("seul, au clavier uniquement, du premier écran à la fin", async ({ page }
   expect(await debordement(page)).toBeLessThanOrEqual(0);
   await atteindre(page, "a.bouton");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Avant le premier coup")).toBeVisible();
+  await expect(page.locator("main > p").filter({ hasText: "Avant le premier coup" })).toBeVisible();
 });
 
 test("coupure juste après l'envoi d'un coup : il repart et ne compte qu'une fois", async ({ page }) => {
@@ -329,13 +329,13 @@ test("coup adverse, puis aperçu reçu : l'animation va jusqu'au bout, le coup s
   await page.goto("./");
   await page.getByRole("button", { name: "Partie guidée" }).click();
   await jouerSurLePlateau(page, (c) => c.click());
-  await expect(dire(page)).toContainText("Tour 3 ");
-  await expect(page.locator(".equipages li").first()).toHaveAttribute("aria-current", "true"); // le coup adverse est à l'écran
+  await page.waitForFunction(() => document.querySelector(".pions [data-siege='1']")!.getAnimations().length > 0); // le coup adverse est à l'écran
   // Ce que deviennent les animations du coup adverse : finies, ou coupées.
   const sort = page.evaluate(async () => {
     const fins = await Promise.allSettled(document.getAnimations().filter((a) => !(a instanceof CSSAnimation)).map((a) => a.finished));
     return fins.map((f) => f.status);
   });
+  await expect(dire(page)).toContainText("Tour 3 ");
   await page.locator('[data-case="2,1"]').click();
   await expect(valider(page)).toBeEnabled(); // l'aperçu est arrivé
   await expect(page.locator(".posee")).toBeVisible();
@@ -352,7 +352,8 @@ test("balise : rien avant l'arrivée du pion, et celle qui était déjà là res
   for (const [pose, tours, ile, tour] of [["1,0", 0, "3,0", 3], ["2,1", 2, "1,2", 5]] as const) {
     await monTour(page).waitFor();
     await jouerLeTourGuide(page, pose, tours, ile);
-    await expect(dire(page)).toContainText(`Tour ${tour} `);
+    // Au deuxième tour, on arrête le coup adverse pendant qu'il se joue.
+    if (tour === 3) await expect(dire(page)).toContainText(`Tour ${tour} `);
   }
   // L'automate de la partie guidée joue toujours pareil : il rejoint (3, 0), où le joueur a déjà sa balise.
   await page.locator('[data-balise="1:3,0"]').waitFor({ state: "attached" });

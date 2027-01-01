@@ -63,6 +63,18 @@ export function lienACopier(page: Page, id: string, titre: string, recherche: st
     el("button", { type: "button", onclick: () => void copier() }, page.t.copier), suite);
 }
 
+/** Annonces d'un écran au lecteur d'écran : une par évènement, dans l'ordre. Un ajout n'efface pas le précédent, peut-être encore en train d'être lu. */
+export function annonces(): { racine: HTMLElement; dire(texte: string): void } {
+  const racine = el("div", { role: "log", class: "lecteur annonces" });
+  return {
+    racine,
+    dire(texte) {
+      racine.append(el("p", {}, texte));
+      while (racine.children.length > 6) racine.firstChild!.remove();
+    },
+  };
+}
+
 export function tableauDesScores(page: Page, vue: Vue, noms: string[], presents: boolean[] | null): HTMLTableElement {
   const { t } = page;
   return el("table", {},

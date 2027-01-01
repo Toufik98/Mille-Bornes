@@ -102,7 +102,8 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
       svg("path", { class: "gaine", d }), svg("path", { class: "fil", d }));
   }
 
-  function preparer({ vue, siege }: Situation, preparation: Preparation | null): void {
+  function preparer({ vue, siege, enAvant }: Situation, preparation: Preparation | null): void {
+    pions.forEach((pion, s) => pion.classList.toggle("actif", s === (enAvant ?? vue.actif)));
     racine.dataset.etape = preparation?.etape ?? "";
     const possibles = preparation?.possibles ?? [];
     const cherchables = new Set(possibles.map((p) => cle(p.case)));

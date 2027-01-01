@@ -130,9 +130,13 @@ def test_conforme_au_calcul_naif(n, beneficiaire):
             courts = automate.candidats(position, garder)[0]
             assert [c.ordre() for c in courts] == [c.ordre() for c in obtenus[:garder]]
         assert automate.choisir(vue(etat), reglages) == coup_naif(etat, attendus)
+        trajets = []
+        for _, _, joue in attendus:
+            if joue["trajet"] not in [t["trajet"] for t in trajets]:
+                trajets.append(joue)
         for tirage in range(3):
             facile = automate.choisir(vue(etat), reglages, automate.FACILE, tirage)
-            assert facile == attendus[tirage][2]
+            assert facile == trajets[:3][tirage % len(trajets[:3])]
 
 
 @pytest.mark.parametrize("nombre", [2, 3, 4])

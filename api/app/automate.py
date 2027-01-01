@@ -34,6 +34,7 @@ NIVEAUX = (FACILE, NORMAL)
 
 PORTEE_POSE = 2
 FINALISTES = 20
+TOUS = 1_000_000
 POIDS_ECART = 4
 POIDS_ENERGIE = 2
 POIDS_RIPOSTE = 2
@@ -366,7 +367,15 @@ def analyser(vue, reglages, niveau=NORMAL, tirage=0):
         raise ValueError("niveau inconnu")
     position = Position(vue, reglages)
     if niveau == FACILE:
-        meilleurs, etudes = candidats(position, 3)
+        rangs, etudes = candidats(position, TOUS)
+        # Trois trajets différents : sinon, une fois sur deux, les trois meilleurs
+        # coups ne diffèrent que par la pose, et Facile joue comme Normal.
+        trajets = {}
+        for candidat in rangs:
+            trajets.setdefault((candidat.pas, candidat.suite), candidat)
+            if len(trajets) == 3:
+                break
+        meilleurs = list(trajets.values())
         return en_coup(position, meilleurs[tirage % len(meilleurs)]), etudes, 0
     finalistes, etudes = candidats(position, FINALISTES)
     memo, ripostes = {}, 0

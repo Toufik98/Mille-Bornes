@@ -85,7 +85,7 @@ const fr = {
   sens: "Direction du vent",
   casePose: "Case où la poser",
   trajet: "2. Trajet",
-  depart: (ou: string) => `Votre toupie est ici : ${ou}.`,
+  depart: (ou: string) => `Votre équipage est ici : ${ou}.`,
   chemin: (cases: string[]) => `Trajet : ${cases.join(" → ")}.`,
   bilan: (cout: number, reste: number, total: number) =>
     `Coût ${cout}, élan restant : ${reste}. Score en s'arrêtant là : ${total}.`,
@@ -225,7 +225,7 @@ const en: typeof fr = {
   sens: "Wind direction",
   casePose: "Where to place it",
   trajet: "2. Route",
-  depart: (ou) => `Your top is here: ${ou}.`,
+  depart: (ou) => `Your crew is here: ${ou}.`,
   chemin: (cases) => `Route: ${cases.join(" → ")}.`,
   bilan: (cout, reste, total) => `Cost ${cout}, momentum left: ${reste}. Score if you stop there: ${total}.`,
   avancer: (ou, cout) => `Move to ${ou}, cost ${cout}`,

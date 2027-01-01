@@ -9,9 +9,13 @@
     "build": "tsc -p tsconfig.build.json --outDir dist/app && node build.ts",
     "e2e": "playwright test"
   },
+  "dependencies": {
+    "three": "0.188.0"
+  },
   "devDependencies": {
     "@playwright/test": "1.65.0",
     "@types/node": "26.6.12",
+    "@types/three": "0.188.0",
     "typescript": "7.1.2"
   }
 }

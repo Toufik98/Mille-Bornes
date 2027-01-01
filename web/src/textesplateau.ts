@@ -21,7 +21,6 @@ const fr = {
   listes: "Choisir dans une liste",
   choisir: "Choisir…",
   destination: "Destination",
-  ile: "île",
   option: (ou: string, cout: number) => `${ou}, coût ${cout}`,
   yAller: "Y aller",
   equipage: (nom: string, points: number, elan: number, max: number) => `${nom}, points : ${points}, élan : ${elan} sur ${max}`,
@@ -30,7 +29,7 @@ const fr = {
   balises: (noms: string) => `balises : ${noms}`,
   liaisons: "Liaisons",
   aucuneLiaison: "Aucune liaison.",
-  derniere: "Le cercle clair marque le dernier vent posé.",
+  derniere: "Le contour clair marque le dernier vent posé.",
   relief: "Plateau en relief",
   plat: "Plateau à plat",
   etapes: [
@@ -59,7 +58,6 @@ const en: typeof fr = {
   listes: "Choose from a list",
   choisir: "Choose…",
   destination: "Destination",
-  ile: "island",
   option: (ou, cout) => `${ou}, cost ${cout}`,
   yAller: "Go there",
   equipage: (nom, points, elan, max) => `${nom}, points: ${points}, momentum: ${elan} of ${max}`,
@@ -68,7 +66,7 @@ const en: typeof fr = {
   balises: (noms) => `beacons: ${noms}`,
   liaisons: "Links",
   aucuneLiaison: "No link.",
-  derniere: "The pale ring marks the last wind placed.",
+  derniere: "The pale outline marks the last wind placed.",
   relief: "3D board",
   plat: "Flat board",
   etapes: [

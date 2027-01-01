@@ -1,7 +1,7 @@
 /** Plateau en SVG. Masqué aux aides techniques : le composeur et la description disent tout ce qu'il montre. */
 import { type Case, type Evenement, memeCase, type Vue } from "../contrat.ts";
 import type { FabriquePlateau, Preparation } from "../plateau.ts";
-import type { Situation } from "../vue.ts";
+import { lettresDesIles, type Situation } from "../vue.ts";
 import { centre, COLONNES, colonne, dalle, ecueil, hexagone, n, type Point, place, port, silhouette, svg } from "./formes.ts";
 
 const RAYON = 3;
@@ -24,8 +24,8 @@ function placesDesPions(vue: Vue): Point[] {
 export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
   const couche = (classe: string) => svg("g", { class: classe });
   const couches = {
-    ciel: couche("ciel"), tuiles: couche("tuiles"), iles: couche("iles"), liaisons: couche("liaisons"), possibles: couche("possibles"), pions: couche("pions"),
-    balises: couche("balises"), trajet: couche("trajet"), effets: couche("effets"), prises: couche("prises"),
+    ciel: couche("ciel"), tuiles: couche("tuiles"), iles: couche("iles"), liaisons: couche("liaisons"), lettres: couche("lettres"), possibles: couche("possibles"), pions: couche("pions"),
+    balises: couche("balises"), trajet: couche("trajet"), cible: couche("cible"), effets: couche("effets"), prises: couche("prises"),
   };
   const racine = svg("svg", { class: "plateau2d", viewBox: "-63.5 -56.5 127 113", "aria-hidden": "true", focusable: "false" }, ...Object.values(couches));
   couches.ciel.append(...CASES.map((c) => {
@@ -70,6 +70,14 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
       return svg("g", { transform: place([x + dx * 1.25, y + dy * 1.25]), "data-balise": `${s}:${cle(b)}` },
         svg("circle", { class: "feu", r: 3 }), svg("g", { transform: "scale(.42)" }, silhouette(s, "balise")));
     })));
+    // Un pion couvre le milieu de son île : la lettre passe alors dessous.
+    const lettres = lettresDesIles(vue.iles);
+    couches.lettres.replaceChildren(...vue.iles.map((ile, i) => {
+      const [x, y] = centre(ile);
+      const lettre = svg("text", { class: "lettre", "data-ile": lettres[i]!, "data-ou": cle(ile), x: n(x), y: n(y + (vue.joueurs.some((j) => memeCase(j.case, ile)) ? 9.9 : 2.1)) });
+      lettre.textContent = lettres[i]!;
+      return lettre;
+    }));
     const places = placesDesPions(vue);
     const taille = (c: Case) => [1.2, 1.2, 1, 0.82, 0.76][vue.joueurs.filter((j) => memeCase(j.case, c)).length]!;
     pions = vue.joueurs.map((j, s) => svg("g", { class: `equipage${s === vue.actif ? " actif" : ""}${s === siege ? " moi" : ""}`, transform: place(places[s]!), "data-siege": s },
@@ -116,6 +124,15 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
       trajet.length > 0 && svg("path", { class: "ligne", d }),
       trajet.length > 0 && svg("g", { class: "arrivee", transform: `${place(points.at(-1)!)} scale(1.2)` }, svg("circle", { class: "nacelle", r: 6.1 }), silhouette(siege!, "pion")),
     ].filter((x) => x !== false && x != null && x !== undefined) as SVGElement[]);
+  }
+
+  let visee: Case | null = null;
+  /** Case à toucher d'après le guide : une forme à part, un repère au-dessus de la case, et pas seulement une couleur. */
+  function viser(c: Case | null): void {
+    if (c === visee || (c && visee && memeCase(c, visee))) return;
+    visee = c;
+    couches.cible.replaceChildren(...(c ? [svg("g", { transform: place(centre(c)), "data-cible": cle(c) },
+      svg("path", { class: "cadre", d: hexagone(9.2) }), svg("path", { class: "pointe", d: "M-4.4-13.6H4.4L0-7Z" }))] : []));
   }
 
   /** Enchaîne les évènements d'un coup, de l'état d'avant à celui déjà dessiné. Le navigateur s'arrête seul à la fin. */
@@ -175,7 +192,7 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
   }
 
   return {
-    montrer(situation, preparation) {
+    montrer(situation, preparation, reperes) {
       // Même seq, même plateau : seule la préparation change, et le coup en train de se jouer continue dessous.
       if (situation.seq !== seq) {
         seq = situation.seq;
@@ -184,6 +201,8 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
         dessiner(situation);
       }
       preparer(situation.vue, situation.siege, preparation);
+      viser(reperes.viser);
+      racine.classList.toggle("reperee", reperes.coordonnees);
     },
     animer,
     detruire() {

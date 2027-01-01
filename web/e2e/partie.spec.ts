@@ -42,14 +42,17 @@ async function jouerAuClavier(page: Page) {
   await page.keyboard.press("Enter");
 }
 
+/** Case d'une île, d'après la lettre écrite dessus. */
+const ouEst = async (page: Page, texte: string) => (await page.locator(`[data-ile="${/(?:île|island) ([A-H])/.exec(texte)![1]}"]`).getAttribute("data-ou"))!;
+
 /** Un tour sur le plateau : une case de ciel, puis une île si l'élan le permet. `agir` clique ou touche. */
 async function jouerSurLePlateau(page: Page, agir: (cible: Locator) => Promise<void>) {
   await monTour(page).waitFor();
   await agir(page.locator(".prise.possible").first());
   await expect(valider(page)).toBeEnabled();
-  const ile = (await page.locator("#destination option").allTextContents()).find((x) => x.includes("(île)"));
+  const ile = (await page.locator("#destination option").allTextContents()).find((x) => x.startsWith("île"));
   if (ile) {
-    await agir(page.locator(`.prise[data-case="${/-?\d+, -?\d+/.exec(ile)![0].replace(" ", "")}"]`));
+    await agir(page.locator(`.prise[data-case="${await ouEst(page, ile)}"]`));
     await expect(page.locator(".bilan")).toContainText("Coût");
   }
   await agir(valider(page));
@@ -201,14 +204,14 @@ test("même place dans une deuxième page, puis retour dans la première", async
 test("partie guidée : l'explication suit les tours et se passe", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Partie guidée" }).click();
-  await expect(page.locator(".lecon")).toContainText("Posez le Courant en (1, 0)");
+  await expect(page.locator(".lecon")).toContainText("Posez le Courant sur la case marquée, vers l'est. Allez ensuite à l'île E");
   await page.getByRole("button", { name: "Choisir dans une liste" }).click();
   await page.locator("#case").selectOption({ label: "(1, 0)" });
-  await page.getByLabel("Destination").selectOption({ label: "(3, 0) (île), coût 2" });
+  await page.getByLabel("Destination").selectOption({ label: "île E, coût 2" });
   await page.getByRole("button", { name: "Y aller" }).click();
   await expect(page.locator(".bilan")).toHaveText("Coût 2, élan restant 1. Points : 7 (+7).");
   await page.getByRole("button", { name: "Poser et partir" }).click();
-  await expect(page.locator(".lecon")).toContainText("Posez le Courant en (2, 1)");
+  await expect(page.locator(".lecon")).toContainText("vers le sud-ouest, puis allez à l'île G");
   await page.getByRole("button", { name: "Passer l'explication" }).click();
   await expect(page.locator(".lecon")).toBeHidden();
   await jouerALaSouris(page);
@@ -308,7 +311,7 @@ test("coup adverse, puis aperçu reçu : l'animation va jusqu'au bout, le coup s
   await expect(page.locator(".equipages li").first()).toHaveAttribute("aria-current", "true"); // le coup adverse est à l'écran
   // Ce que deviennent les animations du coup adverse : finies, ou coupées.
   const sort = page.evaluate(async () => {
-    const fins = await Promise.allSettled(document.getAnimations().map((a) => a.finished));
+    const fins = await Promise.allSettled(document.getAnimations().filter((a) => !(a instanceof CSSAnimation)).map((a) => a.finished));
     return fins.map((f) => f.status);
   });
   await page.locator('[data-case="2,1"]').click();
@@ -357,7 +360,7 @@ test("île traversée sans s'arrêter : sa balise attend le passage du pion", as
     document.querySelector("main")!.replaceChildren(cadre);
     const plateau = creerPlateau2d(cadre, "fr", { toucher() {}, abandonner() {} });
     const joueurs = [{ case: [3, 0], balises: [[1, 0], [3, 0]], liaisons: [] }];
-    plateau.montrer({ seq: 1, siege: null, vue: { iles: [[1, 0], [3, 0]], tuiles: [], poses: [], offre: [], actif: 0, joueurs } }, null);
+    plateau.montrer({ seq: 1, siege: null, vue: { iles: [[1, 0], [3, 0]], tuiles: [], poses: [], offre: [], actif: 0, joueurs } }, null, { viser: null, coordonnees: false });
     const pas = [0, 1, 2].map((q) => ({ type: "pas", siege: 0, de: [q, 0], vers: [q + 1, 0], cout: 0, energie: 0 }));
     plateau.animer([pas[0], { type: "balise", siege: 0, case: [1, 0], points: 3 }, pas[1], pas[2]]);
     const animations = cadre.getAnimations({ subtree: true });
@@ -414,6 +417,55 @@ test("partie guidée, 360 × 640 : l'explication, le plateau et les choix tienne
     await jouerLeTourGuide(page, pose, tours, ile);
     await expect(monTour(page)).toHaveCount(0);
   }
+});
+
+test("partie guidée : la case à viser suit les gestes, et rester trois fois ne fait rien dire de faux", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie guidée" }).click();
+  await monTour(page).waitFor();
+  const cible = page.locator("[data-cible]"), lecon = page.locator(".lecon p");
+  await expect(cible).toHaveAttribute("data-cible", "1,0");
+  await page.locator('.prise[data-case="1,0"]').click();
+  await expect(cible).toHaveAttribute("data-cible", "3,0");
+  // Le vent tourné ailleurs : c'est le bouton pour le remettre qu'il faut toucher, plus l'île.
+  const droite = page.getByRole("button", { name: "Tourner le vent vers la droite" }), gauche = page.getByRole("button", { name: "Tourner le vent vers la gauche" });
+  await droite.click();
+  await expect(cible).toHaveCount(0);
+  await expect(gauche).toHaveClass(/a-toucher/);
+  await gauche.click();
+  await expect(gauche).not.toHaveClass(/a-toucher/);
+  await page.locator('.prise[data-case="3,0"]').click();
+  await expect(cible).toHaveCount(0);
+  await page.locator("#annuler").click();
+  await expect(cible).toHaveAttribute("data-cible", "3,0");
+  await page.locator("#annuler").click();
+  // Poser loin et rester, trois fois : ni îles reliées, ni élan épuisé, ni gain qui n'existe pas.
+  for (const tour of [3, 5, 7]) {
+    await page.locator(".prise.possible").first().click();
+    await valider(page).click();
+    await expect(dire(page)).toContainText(`Tour ${tour} `);
+    await monTour(page).waitFor();
+    await expect(lecon).not.toContainText(/plus d'élan|vous gagnez|votre groupe/);
+  }
+  await page.getByRole("button", { name: "Passer l'explication" }).click();
+  await expect(cible).toHaveCount(0);
+});
+
+test("îles par leur lettre, coordonnées seulement quand la liste est ouverte", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie guidée" }).click();
+  await jouerLeTourGuide(page, "1,0", 0, "3,0");
+  await expect(dire(page)).toContainText("Tour 3 ");
+  await expect(page.locator(".plateau2d .lettre")).toHaveText(["E", "G", "H", "F", "D", "B", "A", "C"]);
+  await expect(page.locator(".journal li").last()).toHaveText(/^\S+ \(vous\)\s: \+3 sur l'île E, relie le Port et l'île E\. Vent posé\s: Courant vers l'est en \(1, 0\)\.$/);
+  await expect(page.locator(".scores tbody tr").first().locator("td").last()).toHaveText("île E");
+  const ciel = page.locator(".coordonnees").first();
+  await monTour(page).waitFor();
+  await expect(ciel).toBeHidden();
+  await page.getByRole("button", { name: "Choisir dans une liste" }).click();
+  await expect(ciel).toBeVisible();
+  await page.getByRole("button", { name: "Choisir dans une liste" }).click();
+  await expect(ciel).toBeHidden();
 });
 
 test("vue en relief : absente tant qu'elle n'est pas livrée, puis chargée à la demande, et retour à plat si elle abandonne", async ({ page }) => {

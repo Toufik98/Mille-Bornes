@@ -3,6 +3,7 @@ import { type Ecran, direTour, lienACopier, nommer, nomsDesSieges, type Page, ta
 import type { MessageRefus } from "./contrat.ts";
 import { ecrire, el, remplir } from "./dom.ts";
 import { Etat } from "./etat.ts";
+import { conseiller } from "./guide.ts";
 import { type EtatLiaison, lancerPartie, Liaison, Refus } from "./liaison.ts";
 import { noterPlace, oublierPlace } from "./memoire.ts";
 import { direCoup, direRefus } from "./textes.ts";
@@ -149,26 +150,26 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
     const noms = nomsDesSieges(page, vue, siege);
     remplir(scores, tableauDesScores(page, vue, noms, partie.presents));
     const enAttente = liaison.coupEnAttente;
+    const conseil = ecran === "partie" && guidee && etat.salon?.mode === "guide" ? conseiller(partie, t) : null;
     if (ecran === "partie") {
       ecrire(tour, `${direTour(t, vue, regles)}. ${enAttente ? t.coupEnvoye : etat.aMoi && !etat.remplace ? t.aVous : t.aLui(noms[vue.actif!]!)}`);
       if (etat.remplace !== remplacement.hasChildNodes()) {
         remplir(remplacement, ...(etat.remplace
           ? [el("p", {}, t.remplace), el("button", { type: "button", onclick: () => liaison.reprendre() }, t.reprendre)] : []));
       }
-      const conseil = guidee && etat.salon?.mode === "guide" ? t.guide.etapes[partie.seq] : undefined;
-      if ((conseil ?? "") !== (lecon.firstChild?.textContent ?? "")) {
-        remplir(lecon, ...(conseil ? [el("p", { role: "status" }, conseil),
-          el("button", { type: "button", onclick: () => { guidee = false; remplir(lecon); titre.focus(); } }, t.guide.passer)] : []));
+      if ((conseil?.texte ?? "") !== (lecon.firstChild?.textContent ?? "")) {
+        remplir(lecon, ...(conseil ? [el("p", { role: "status" }, conseil.texte),
+          el("button", { type: "button", onclick: () => { guidee = false; afficher(); titre.focus(); } }, t.guide.passer)] : []));
       }
       battre();
     }
-    vuePlateau?.afficher({ seq: partie.seq, vue, regles, siege, noms, jouable: etat.aMoi && !etat.remplace && !enAttente });
+    vuePlateau?.afficher({ seq: partie.seq, vue, regles, siege, noms, jouable: etat.aMoi && !etat.remplace && !enAttente, visee: conseil?.visee ?? null });
   }
 
   function raconter(): void {
     const { evenements, origine, vue, siege, seq } = etat.partie!;
     const auteur = (seq - 1) % vue.joueurs.length;
-    const phrase = direCoup(t, evenements, nomsDesSieges(page, vue, siege), auteur, origine!);
+    const phrase = direCoup(t, evenements, nomsDesSieges(page, vue, siege), auteur, origine!, vue.iles);
     ecrire(dernierCoup, phrase);
     journal.prepend(el("li", { value: seq }, phrase));
     while (journal.children.length > COUPS_AU_JOURNAL) journal.lastChild!.remove();

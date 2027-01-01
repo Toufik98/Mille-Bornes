@@ -40,7 +40,7 @@ export function ouvrirRelecture(racine: HTMLElement, page: Page, id: string, cre
       const vue = etape?.vue ?? partie.depart;
       const noms = nomsDesSieges(page, vue, null);
       ecrire(etat, `${t.etape(ici, total)}. ${vue.fin ? t.gagnant(vue.fin.gagnants.map((g) => noms[g]!)) : direTour(t, vue, partie.regles)}`);
-      ecrire(coup, etape ? direCoup(t, etape.evenements, noms, (ici - 1) % vue.joueurs.length, etape.origine) : "");
+      ecrire(coup, etape ? direCoup(t, etape.evenements, noms, (ici - 1) % vue.joueurs.length, etape.origine, vue.iles) : "");
       remplir(scores, tableauDesScores(page, vue, noms, null));
       // aria-disabled plutôt que disabled : le bouton qu'on vient d'activer garde le focus.
       for (const b of arriere) b.setAttribute("aria-disabled", String(ici === 0));

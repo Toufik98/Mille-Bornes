@@ -65,8 +65,12 @@ form button { display: block; margin-top: .5rem; }
 .plateau2d text { font: 700 5px/1 system-ui, sans-serif; text-anchor: middle; }
 .case { fill: #2c4550; fill-opacity: .55; stroke: #64838f; stroke-width: .4; }
 .coordonnees { fill: #c3d3d9; visibility: hidden; font-weight: 400 !important; }
-/* Les coordonnées ne servent qu'à suivre l'explication ou une liste. */
-.lecon:not(:empty) ~ .vue .coordonnees, .vue:has(.listes:not([hidden])) .coordonnees { visibility: visible; }
+/* Les coordonnées ne servent qu'à suivre une liste ouverte. */
+.reperee .coordonnees { visibility: visible; }
+.lettre { fill: #fff; stroke: #0f191e; stroke-width: 1.5; paint-order: stroke; font-size: 6px !important; }
+.cible .cadre { fill: none; stroke: #fff; stroke-width: 1.5; stroke-dasharray: 3.4 1.9; } .cible .pointe { fill: #fff; stroke: #0f191e; stroke-width: .8; stroke-linejoin: round; }
+.a-toucher { outline: 3px dashed var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) { .cible .pointe { animation: viser .6s ease-in-out 6 alternate; } @keyframes viser { to { transform: translateY(1.8px); } } }
 .socle { fill: var(--dalle); stroke: var(--signe); stroke-width: .5; } .tourbillon .socle { fill: #7fd0cb; }
 .signe { fill: var(--signe); }
 .basalte { fill: var(--basalte); } .lichen { stroke: var(--basalte); stroke-width: .35; }
@@ -86,7 +90,7 @@ form button { display: block; margin-top: .5rem; }
 .arrivee .nacelle { stroke: var(--choix); stroke-width: 1.2; }
 .gain { fill: #fff; stroke: #0f191e; stroke-width: 1.6; paint-order: stroke; font-size: 8px !important; }
 .prise { fill: transparent; pointer-events: all; } .prise.possible { cursor: pointer; }
-.ciel, .tuiles, .iles, .liaisons, .balises, .possibles, .trajet, .pions, .effets { pointer-events: none; }
+.ciel, .tuiles, .iles, .liaisons, .lettres, .cible, .balises, .possibles, .trajet, .pions, .effets { pointer-events: none; }
 .icone-tuile { width: 2.5rem; height: 2.5rem; } .icone-equipage { width: 1.5rem; height: 1.5rem; flex: none; }
 
 /* --- Partie --- */

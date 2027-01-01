@@ -81,6 +81,8 @@ test("deux navigateurs : partie entière, serveur tué au milieu, page rechargé
   const autre = await playwright.chromium.launch();
   const b = await nouvelle(autre, "en-GB");
   await a.goto("./");
+  // Sans choix, le serveur tire au hasard, parfois l'équipage que l'autre personne prend plus bas.
+  await a.getByLabel("Votre équipage").selectOption("sterne");
   await a.getByRole("button", { name: "Créer un salon" }).click();
   await expect(a.getByRole("heading", { level: 1 })).toHaveText(/^Salon [A-Z0-9]{6}$/);
   await expect(a.getByRole("button", { name: "Lancer la partie" })).toBeDisabled();

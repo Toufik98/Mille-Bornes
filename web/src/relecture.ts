@@ -13,7 +13,8 @@ export function ouvrirRelecture(racine: HTMLElement, page: Page, id: string, cre
   let ferme = false;
   const titre = el("h1", { tabindex: -1 }, t.relecture);
   const etat = el("p", { role: "status" }, t.chargement);
-  const corps = el("div");
+  const corps = el("div", { class: "corps" });
+  racine.dataset.ecran = "relecture";
   document.title = `${t.relecture} · Rafalune`;
   remplir(racine, titre, etat, corps, el("p", {}, el("a", { href: page.adresse(""), onclick: suivre(page, "") }, t.accueil)));
 
@@ -27,7 +28,7 @@ export function ouvrirRelecture(racine: HTMLElement, page: Page, id: string, cre
     const arriere = [bouton(t.debut, () => 0), bouton(t.precedent, () => ici - 1)];
     const avant = [bouton(t.suivant, () => ici + 1), bouton(t.dernier, () => total)];
     const jour = new Date(partie.expire_le * 1000).toLocaleDateString(page.langue, { dateStyle: "long" });
-    remplir(corps, el("div", { class: "choix" }, ...arriere, ...avant), coup, scores, plateau,
+    remplir(corps, el("div", { class: "choix" }, ...arriere, ...avant), coup, plateau, scores,
       el("h2", {}, t.preuve), el("p", {}, t.preuveTexte, " ", t.expire(jour)),
       el("dl", {}, el("dt", {}, t.graine), el("dd", {}, el("code", {}, partie.graine)), el("dt", {}, t.empreinte), el("dd", {}, el("code", {}, partie.empreinte))));
     vuePlateau = creerVue(plateau, t, { jouer() {}, apercu: () => Promise.resolve(null) });

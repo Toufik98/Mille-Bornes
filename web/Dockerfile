@@ -15,7 +15,7 @@ USER 10001
 FROM build AS check
 RUN npm run check && npm test
 # Budget de la page 2D : 80 ko compressés, 3D non comprise.
-RUN total=0; for f in dist/app/*.js dist/style.css dist/index.html; do total=$((total + $(gzip -9c "$f" | wc -c))); done; \
+RUN total=0; for f in $(find dist/app -name '*.js' -not -path 'dist/app/vue3d/*') dist/style.css dist/index.html; do total=$((total + $(gzip -9c "$f" | wc -c))); done; \
   echo "page : $total octets compressés"; [ "$total" -le 80000 ]
 
 FROM base AS test

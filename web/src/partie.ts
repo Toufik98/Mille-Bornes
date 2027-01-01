@@ -23,7 +23,7 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
   const liaisonDit = el("p", { role: "status" });
   const liaisonBouton = el("button", { type: "button", hidden: true, onclick: () => liaison.reessayer() });
   const alerte = el("p", { role: "alert", class: "alerte" });
-  const corps = el("div");
+  const corps = el("div", { class: "corps" });
   remplir(racine, titre, el("div", { class: "liaison" }, liaisonDit, liaisonBouton), alerte, corps);
 
   // Parties de l'écran de jeu, gardées d'un état à l'autre.
@@ -47,8 +47,11 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
       const joue = etat.recevoir(message);
       prevenu = false;
       if (message.vue.fin && ecran !== "fin") montrerFin();
-      else if (!message.vue.fin && ecran !== "partie") montrerPartie();
+      const ouvre = !message.vue.fin && ecran !== "partie";
+      if (ouvre) montrerPartie();
       afficher();
+      // Sur un téléphone, le plateau et le choix occupent tout l'écran : y venir dès le début.
+      if (ouvre && matchMedia("(max-width: 59.99rem)").matches) corps.scrollIntoView();
       if (joue) {
         ecrire(alerte, "");
         raconter();
@@ -82,6 +85,7 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
 
   function changer(nouveau: typeof ecran, texte: string): void {
     ecran = nouveau;
+    racine.dataset.ecran = nouveau ?? "";
     vuePlateau?.detruire();
     vuePlateau = null;
     ecrire(titre, texte);
@@ -134,7 +138,7 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
 
   function montrerPartie(): void {
     changer("partie", t.titre);
-    remplir(corps, tour, temps, bientot, scores, remplacement, lecon, plateau, el("h2", {}, t.journal), dernierCoup, journal);
+    remplir(corps, el("div", { class: "etat" }, tour, temps), bientot, remplacement, lecon, plateau, scores, el("section", { class: "journal" }, el("h2", {}, t.journal), dernierCoup, journal));
     creerPlateau();
   }
 
@@ -189,11 +193,10 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
     const recherche = `?relecture=${relecture}`;
     remplir(corps,
       el("p", { class: "resultat" }, gagnants.includes(siege) && gagnants.length === 1 ? t.gagne : t.gagnant(gagnants.map((g) => nomsDesSieges(page, vue, siege)[g]!))),
-      scores,
       relecture && el("p", {}, el("a", { href: page.adresse(recherche), class: "bouton principal", onclick: suivre(page, recherche) }, t.revoir)),
       relecture && lienACopier(page, "lien-relecture", t.lienRelecture, recherche),
       el("p", {}, el("a", { href: page.adresse(""), onclick: suivre(page, "") }, t.accueil)),
-      el("h2", {}, t.journal), dernierCoup, journal, plateau);
+      plateau, scores, el("section", { class: "journal" }, el("h2", {}, t.journal), dernierCoup, journal));
     creerPlateau();
   }
 

@@ -2,8 +2,11 @@
 import { choixEquipage, type Ecran, type Page } from "./communs.ts";
 import { ecrire, el, remplir } from "./dom.ts";
 import { creerPartie, prendrePlace, Refus } from "./liaison.ts";
+import { montrerExemple } from "./exemple.ts";
 import { noterPlace } from "./memoire.ts";
 import { direRefus } from "./textes.ts";
+import { TEXTES_PLATEAU } from "./textesplateau.ts";
+import { iconeEquipage, iconeIle, iconeTuile } from "./vue2d/formes.ts";
 
 /** Codes tapés avec des espaces, des tirets ou en minuscules. */
 export const nettoyerCode = (saisi: string): string => saisi.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -31,20 +34,25 @@ export function ouvrirAccueil(racine: HTMLElement, page: Page): Ecran {
     } else page.aller(`?salon=${propre}`);
   };
 
+  const exemple = el("div", { class: "plateau exemple" });
+  racine.dataset.ecran = "accueil";
   remplir(racine,
-    el("h1", { tabindex: -1 }, t.titre), el("p", {}, t.accroche), alerte,
+    el("h1", { tabindex: -1 }, t.titre), el("p", { class: "accroche" }, t.accroche), alerte,
     derniere && el("p", {}, el("a", { href: page.adresse(`?salon=${derniere}`) }, `${t.reprendrePartie} (${derniere})`)),
-    equipage.racine,
-    el("section", {}, el("h2", {}, t.seul),
-      el("p", {}, el("label", { for: "niveau" }, t.niveau), niveau),
+    exemple,
+    el("section", { class: "seul" }, el("h2", { class: "lecteur" }, t.seul),
+      el("div", { class: "reglages" }, equipage.racine, el("p", {}, el("label", { for: "niveau" }, t.niveau), niveau)),
       el("div", { class: "choix" },
         el("button", { type: "button", class: "principal", onclick: () => commencer({ mode: "solo", niveau: niveau.value })() }, t.jouer),
         el("button", { type: "button", onclick: commencer({ mode: "guide" }) }, t.guidee)),
-      el("p", {}, t.guideeAide)),
+      el("p", { class: "aide" }, t.guideeAide)),
+    el("ol", { class: "etapes" }, ...TEXTES_PLATEAU[page.langue].etapes.map(([quoi, comment], i) =>
+      el("li", {}, [iconeTuile("fourche", 0), iconeEquipage(0), iconeIle()][i]!, el("b", {}, quoi), " ", el("span", {}, comment)))),
     el("section", {}, el("h2", {}, t.aPlusieurs),
       el("button", { type: "button", onclick: commencer({ mode: "salon" }) }, t.creer), el("p", {}, t.creerAide),
       el("form", { onsubmit: rejoindre }, el("label", { for: "code" }, t.code), code, el("button", { type: "submit" }, t.rejoindre))));
-  return { fermer() {} };
+  const plateau = montrerExemple(exemple, page.langue);
+  return { fermer: () => plateau.detruire() };
 }
 
 /** Salon ouvert par un lien ou un code, où ce navigateur n'a pas encore de place. */
@@ -67,6 +75,7 @@ export function ouvrirEntree(racine: HTMLElement, page: Page, code: string, entr
       entrer();
     });
   };
+  racine.dataset.ecran = "entree";
   remplir(racine, titre, alerte,
     el("form", { onsubmit: prendre }, equipage.racine, el("button", { type: "submit", class: "principal" }, t.rejoindre)),
     el("p", {}, el("a", { href: page.adresse("") }, t.accueil)));

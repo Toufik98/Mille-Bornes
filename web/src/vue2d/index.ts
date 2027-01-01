@@ -1,0 +1,187 @@
+/** Plateau en SVG. Masqué aux aides techniques : le composeur et la description disent tout ce qu'il montre. */
+import { type Case, type Evenement, memeCase, type Vue } from "../contrat.ts";
+import type { FabriquePlateau, Preparation } from "../plateau.ts";
+import type { Situation } from "../vue.ts";
+import { centre, COLONNES, colonne, dalle, ecueil, hexagone, n, type Point, place, port, silhouette, svg } from "./formes.ts";
+
+const RAYON = 3;
+const CASES: Case[] = [];
+for (let r = -RAYON; r <= RAYON; r++) for (let q = Math.max(-RAYON, -RAYON - r); q <= Math.min(RAYON, RAYON - r); q++) CASES.push([q, r]);
+const cle = (c: Case): string => c.join();
+const milieu = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+/** Décalage des pions d'une même case : côte à côte, puis en carré. */
+const ECARTS: Point[][] = [[], [[0, 0]], [[-4.2, 0], [4.2, 0]], [[-4.2, 2.6], [4.2, 2.6], [0, -4.2]], [[-4, -3.6], [4, -3.6], [-4, 3.6], [4, 3.6]]];
+function placesDesPions(vue: Vue): Point[] {
+  return vue.joueurs.map((joueur, siege) => {
+    const ici = vue.joueurs.flatMap((j, s) => (memeCase(j.case, joueur.case) ? [s] : []));
+    const [x, y] = centre(joueur.case);
+    const [dx, dy] = ECARTS[ici.length]?.[ici.indexOf(siege)] ?? [0, 0];
+    return [x + dx, y + dy];
+  });
+}
+
+export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
+  const couche = (classe: string) => svg("g", { class: classe });
+  const couches = {
+    ciel: couche("ciel"), tuiles: couche("tuiles"), iles: couche("iles"), liaisons: couche("liaisons"), possibles: couche("possibles"), pions: couche("pions"),
+    balises: couche("balises"), trajet: couche("trajet"), effets: couche("effets"), prises: couche("prises"),
+  };
+  const racine = svg("svg", { class: "plateau2d", viewBox: "-63.5 -56.5 127 113", "aria-hidden": "true", focusable: "false" }, ...Object.values(couches));
+  couches.ciel.append(...CASES.map((c) => {
+    const [x, y] = centre(c);
+    const nom = svg("text", { class: "coordonnees", x: n(x), y: n(y + 1.8) });
+    nom.textContent = cle(c).replace(",", ", ");
+    return svg("g", {}, svg("path", { class: "case", d: hexagone(9.3, [x, y]) }), nom);
+  }));
+  couches.prises.append(...CASES.map((c) => svg("path", { class: "prise", "data-case": cle(c), d: hexagone(10, centre(c)) })));
+  const toucher = (e: Event) => {
+    const touchee = (e.target as Element).getAttribute("data-case");
+    if (touchee) gestes.toucher(CASES.find((c) => cle(c) === touchee)!);
+  };
+  racine.addEventListener("click", toucher);
+  conteneur.append(racine);
+
+  const calme = matchMedia("(prefers-reduced-motion: reduce)");
+  let animations: Animation[] = [];
+  let pions: SVGGElement[] = [];
+  let montree: Vue | null = null;
+  /** Dernière tuile posée, cerclée jusqu'au coup suivant. */
+  let derniere: Case | null = null;
+
+  const arreter = () => {
+    for (const a of animations) a.cancel();
+    animations = [];
+    couches.effets.replaceChildren();
+  };
+
+  function dessiner({ vue, siege }: Situation): void {
+    montree = vue;
+    couches.tuiles.replaceChildren(...vue.tuiles.map((t) =>
+      svg("g", { transform: place(centre(t.case)), "data-tuile": cle(t.case) }, dalle(t.tuile, t.dir))));
+    if (derniere && !vue.tuiles.some((t) => memeCase(t.case, derniere!))) derniere = null;
+    if (derniere) couches.tuiles.append(svg("path", { class: "derniere", d: hexagone(9.5, centre(derniere)) }));
+    couches.iles.replaceChildren(svg("g", { transform: place([0, 0]) }, port()),
+      ...vue.iles.map((ile) => svg("g", { transform: place(centre(ile)) }, ecueil())));
+    couches.liaisons.replaceChildren(...vue.joueurs.flatMap((j, s) => j.liaisons.map(([a, b]) => lier(s, a, b))));
+    couches.balises.replaceChildren(...vue.joueurs.flatMap((j, s) => j.balises.filter((b) => vue.iles.some((i) => memeCase(i, b))).map((b) => {
+      const [x, y] = centre(b), [dx, dy] = colonne(COLONNES[s % 4]!);
+      return svg("g", { transform: place([x + dx * 1.25, y + dy * 1.25]), "data-balise": `${s}:${cle(b)}` },
+        svg("circle", { class: "feu", r: 3 }), svg("g", { transform: "scale(.42)" }, silhouette(s, "balise")));
+    })));
+    const places = placesDesPions(vue);
+    const taille = (c: Case) => [1.2, 1.2, 1, 0.82, 0.76][vue.joueurs.filter((j) => memeCase(j.case, c)).length]!;
+    pions = vue.joueurs.map((j, s) => svg("g", { class: `equipage${s === vue.actif ? " actif" : ""}${s === siege ? " moi" : ""}`, transform: place(places[s]!), "data-siege": s },
+      svg("g", { transform: `scale(${taille(j.case)})` }, svg("circle", { class: "nacelle", r: 6.1 }), silhouette(s, "pion"))));
+    couches.pions.replaceChildren(...pions);
+  }
+
+  /** Arc entre deux îles, un peu décalé par siège pour que deux équipages ne se recouvrent pas. */
+  function lier(s: number, a: Case, b: Case): SVGGElement {
+    const [p, q] = [centre(a), centre(b)];
+    const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    const longueur = Math.hypot(dx, dy);
+    // Assez écarté pour laisser lire le vent d'une case située entre les deux.
+    const ecart = [-4.5, 4.5, -7, 7][s % 4]! * (dx < 0 || (dx === 0 && dy < 0) ? -1 : 1);
+    const [mx, my] = milieu(p, q);
+    const d = `M${p.map(n).join(" ")}Q${n(mx - (dy / longueur) * ecart * 2)} ${n(my + (dx / longueur) * ecart * 2)} ${q.map(n).join(" ")}`;
+    return svg("g", { class: `liaison siege-${s % 4}`, "data-liaison": `${s}:${[cle(a), cle(b)].sort().join("/")}` },
+      svg("path", { class: "gaine", d }), svg("path", { class: "fil", d }));
+  }
+
+  function preparer(vue: Vue, siege: number | null, preparation: Preparation | null): void {
+    racine.classList.toggle("choix", !!preparation?.possibles.length);
+    racine.dataset.etape = preparation?.etape ?? "";
+    const possibles = preparation?.possibles ?? [];
+    const cherchables = new Set(possibles.map((p) => cle(p.case)));
+    for (const prise of couches.prises.children) prise.classList.toggle("possible", cherchables.has(prise.getAttribute("data-case")!));
+    couches.possibles.replaceChildren(...possibles.map((p) => {
+      const cout = svg("text", { y: 1.75 });
+      cout.textContent = String(p.cout);
+      return svg("g", { transform: place(centre(p.case)) }, svg("path", { class: `lueur${vue.iles.some((i) => memeCase(i, p.case)) ? " ile" : ""}`, d: hexagone(9.1) }),
+        preparation!.etape === "trajet" && svg("g", { class: "cout", transform: "translate(0 6.6)" }, svg("circle", { r: 3.5 }), cout));
+    }));
+    const pose = preparation?.pose;
+    const tuile = pose && vue.offre[pose.place];
+    const ancienne = couches.tuiles.querySelector(".remplacee");
+    ancienne?.classList.remove("remplacee");
+    if (pose) couches.tuiles.querySelector(`[data-tuile="${cle(pose.case)}"]`)?.classList.add("remplacee");
+    const trajet = preparation?.trajet ?? [];
+    const points = siege === null ? [] : [vue.joueurs[siege]!.case, ...trajet].map(centre);
+    const d = `M${points.map((p) => p.map(n).join(" ")).join("L")}`;
+    couches.trajet.replaceChildren(...[
+      tuile && pose && svg("g", { transform: place(centre(pose.case)), class: "posee" }, dalle(tuile, pose.dir), svg("path", { class: "contour", d: hexagone(9.1) })),
+      trajet.length > 0 && svg("path", { class: "ligne-gaine", d }),
+      trajet.length > 0 && svg("path", { class: "ligne", d }),
+      trajet.length > 0 && svg("g", { class: "arrivee", transform: `${place(points.at(-1)!)} scale(1.2)` }, svg("circle", { class: "nacelle", r: 6.1 }), silhouette(siege!, "pion")),
+    ].filter((x) => x !== false && x != null && x !== undefined) as SVGElement[]);
+  }
+
+  /** Enchaîne les évènements d'un coup, de l'état d'avant à celui déjà dessiné. Le navigateur s'arrête seul à la fin. */
+  function animer(evenements: Evenement[]): void {
+    const posee = evenements.find((e) => e.type === "tuile_posee");
+    if (posee && montree) {
+      derniere = posee.case;
+      couches.tuiles.querySelector(".derniere")?.remove();
+      couches.tuiles.append(svg("path", { class: "derniere", d: hexagone(9.5, centre(posee.case)) }));
+    }
+    if (calme.matches) return;
+    const jouer = (noeud: Element | null | undefined, images: Keyframe[], duree: number, delay: number, easing = "ease-out") => {
+      if (noeud) animations.push(noeud.animate(images, { duration: duree, delay, easing, fill: "backwards" }));
+    };
+    let t = 0;
+    const pas = evenements.filter((e) => e.type === "pas");
+    const debutDuVol = posee ? 300 : 0;
+    if (posee) jouer(couches.tuiles.querySelector(`[data-tuile="${cle(posee.case)}"] .dalle`), [{ transform: "scale(1.5)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 280, 0);
+    if (pas.length) {
+      const pion = pions[pas[0]!.siege]!;
+      const arrivee = placesDesPions(montree!)[pas[0]!.siege]!;
+      const route = [centre(pas[0]!.de), ...pas.map((p) => centre(p.vers))];
+      route[route.length - 1] = arrivee;
+      jouer(pion, route.map(([x, y]) => ({ transform: `translate(${n(x)}px, ${n(y)}px)` })), 280 * pas.length, debutDuVol, "ease-in-out");
+    }
+    t = debutDuVol;
+    const gains = new Map<string, number>();
+    for (const e of evenements) {
+      if (e.type === "pas") t += 280;
+      else if (e.type === "balise") {
+        jouer(couches.balises.querySelector(`[data-balise="${e.siege}:${cle(e.case)}"] .balise`), [{ transform: "scale(3)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 250, t);
+        const rang = gains.get(cle(e.case)) ?? 0;
+        gains.set(cle(e.case), rang + 1);
+        if (e.points > 0) monter(`+${e.points}`, e.siege, e.case, rang, t);
+      } else if (e.type === "liaison") {
+        const noeud = couches.liaisons.querySelector(`[data-liaison="${e.siege}:${[cle(e.a), cle(e.b)].sort().join("/")}"]`);
+        jouer(noeud, [{ opacity: 0 }, { opacity: 1 }], 300, t);
+      } else if (e.type === "conserve" && e.gain > 0) monter(`+${e.gain}`, e.siege, montree!.joueurs[e.siege]!.case, 0, t);
+    }
+
+    function monter(texte: string, s: number, ou: Case, rang: number, quand: number): void {
+      const [x, y] = centre(ou);
+      const mot = svg("text", { class: `gain siege-${s % 4}`, x: n(x + rang * 9), y: n(y - 8) });
+      mot.textContent = texte;
+      couches.effets.append(mot);
+      const a = mot.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none", offset: 0.2 }, { opacity: 1, transform: "translateY(-2px)", offset: 0.75 }, { opacity: 0, transform: "translateY(-5px)" }],
+        { duration: 1100, delay: quand, fill: "both" });
+      a.onfinish = () => mot.remove();
+      animations.push(a);
+    }
+  }
+
+  return {
+    montrer(situation, preparation) {
+      // Composer un coup ne touche ni aux tuiles ni aux pions.
+      if (situation.vue !== montree) {
+        arreter();
+        if (situation.vue.numero !== montree?.numero) derniere = null;
+        dessiner(situation);
+      } else if (preparation?.pose) arreter();
+      preparer(situation.vue, situation.siege, preparation);
+    },
+    animer,
+    detruire() {
+      arreter();
+      racine.removeEventListener("click", toucher);
+      racine.remove();
+    },
+  };
+};

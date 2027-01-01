@@ -171,16 +171,9 @@ form button { display: block; margin-top: .5rem; }
   :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .plateau:not(.relief) { display: grid; align-items: center; } :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .plateau2d { max-height: 100svh; }
   :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .bascule { position: static; justify-self: start; }
   :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .composeur { position: static; margin-inline: 0; padding-inline: 0; border: 0; }
+  .vents label { font-size: .75rem; } .tourner { width: 2.75rem; } .composeur .reglages, .vents { gap: .2rem; }
   .lecon:not(:empty) ~ .vue > :is(.equipages, .bascule, .mots), .lecon:not(:empty) ~ .vue > .scene > .bascule, .lecon:not(:empty) ~ :is(.scores, .journal) { order: 1; }
 }
-/* Texte très agrandi sur un écran étroit : rien ne reste collé, et chaque commande passe à la ligne au lieu de se serrer. */
-@media (max-width: 17rem) {
-  .composeur { position: static; }
-  .equipages, .seul .reglages, .listes p { grid-template-columns: minmax(0, 1fr); }
-  .composeur .reglages, .vents, .actions { flex-wrap: wrap; } .vents, #valider { flex: 1 1 100%; }
-  .vents label { flex: 1 1 auto; min-width: min-content; padding-inline: .4rem; } .tourner, #annuler { flex: 1; }
-}
-
 /* --- Accueil --- */
 [data-ecran=accueil] h1 { margin: .25rem 0 0; font-size: 2.25rem; letter-spacing: -.02em; } .accroche { margin: 0 0 .5rem; font-size: 1.0625rem; }
 .exemple { margin: .5rem -1rem 1rem; } .exemple .plateau2d { max-height: 16.5rem; }
@@ -188,6 +181,15 @@ form button { display: block; margin-top: .5rem; }
 .seul .principal { flex: 1; } .aide { margin: 0; color: var(--discret); font-size: .875rem; }
 .etapes { display: grid; gap: .75rem; margin: 1rem 0; padding: 0; list-style: none; } .etapes li { display: grid; grid-template-columns: 2.75rem 1fr; gap: 0 .75rem; align-items: center; }
 .etapes svg { grid-row: span 2; width: 2.75rem; height: 2.75rem; } .etapes b { align-self: end; } .etapes span { align-self: start; }
+
+/* Texte très agrandi sur un écran étroit : rien ne reste collé, et chaque commande passe à la ligne au lieu de se serrer. */
+@media (max-width: 17rem) {
+  [data-ecran=accueil] h1 { font-size: 1.75rem; }
+  .composeur { position: static; }
+  .equipages, .seul .reglages, .listes p { grid-template-columns: minmax(0, 1fr); }
+  .composeur .reglages, .vents, .actions { flex-wrap: wrap; } .vents, #valider { flex: 1 1 100%; }
+  .vents label { flex: 1 1 auto; min-width: min-content; padding-inline: .4rem; } .tourner, #annuler { flex: 1; }
+}
 
 @media (min-width: 60rem) and (min-height: 37.51rem) {
   .plateau.relief { aspect-ratio: 1; max-height: calc(100svh - 2rem); }

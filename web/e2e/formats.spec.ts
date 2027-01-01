@@ -19,6 +19,9 @@ const touchables = (page: Page) => page.evaluate(() => [...document.querySelecto
 const largeurDeCase = (page: Page) => page.evaluate(() => document.querySelector(".prise")!.getBoundingClientRect().width);
 /** Commandes qui sortent de l'écran par le côté ou qui se recouvrent, et pixels de défilement horizontal. */
 const defauts = (page: Page) => page.evaluate(() => {
+  // Les vents offerts sont tirés au sort : mesurer toujours avec le nom le plus long, sur les trois.
+  const noms = [...document.querySelectorAll(".vents span")], lus = noms.map((e) => e.textContent);
+  for (const e of noms) e.textContent = document.documentElement.lang === "fr" ? "Tourbillon" : "Whirlwind";
   const commandes = [...document.querySelectorAll<HTMLElement>(".vue button, .vue .vents label, .lecon button")].filter((e) => e.getClientRects().length);
   const nom = (e: HTMLElement) => e.textContent!.trim() || e.ariaLabel!;
   const boites = commandes.map((e) => e.getBoundingClientRect());
@@ -27,7 +30,9 @@ const defauts = (page: Page) => page.evaluate(() => {
   boites.forEach((a, i) => boites.forEach((b, j) => {
     if (i < j && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) dessus.push(`${nom(commandes[i]!)} / ${nom(commandes[j]!)}`);
   }));
-  return { dehors, dessus, defilement: document.documentElement.scrollWidth - innerWidth };
+  const defilement = document.documentElement.scrollWidth - innerWidth;
+  noms.forEach((e, i) => { e.textContent = lus[i]!; });
+  return { dehors, dessus, defilement };
 });
 const AUCUN = { dehors: [], dessus: [], defilement: 0 };
 

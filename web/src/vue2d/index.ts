@@ -139,14 +139,20 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
       const arrivee = placesDesPions(montree!)[pas[0]!.siege]!;
       const route = [centre(pas[0]!.de), ...pas.map((p) => centre(p.vers))];
       route[route.length - 1] = arrivee;
-      jouer(pion, route.map(([x, y]) => ({ transform: `translate(${n(x)}px, ${n(y)}px)` })), 280 * pas.length, debutDuVol, "ease-in-out");
+      jouer(pion, route.map(([x, y]) => ({ transform: `translate(${n(x)}px, ${n(y)}px)` })), 280 * pas.length, debutDuVol, "linear"); // vitesse égale : chaque case est atteinte à l'instant compté plus bas
     }
     t = debutDuVol;
     const gains = new Map<string, number>();
     for (const e of evenements) {
       if (e.type === "pas") t += 280;
       else if (e.type === "balise") {
-        jouer(couches.balises.querySelector(`[data-balise="${e.siege}:${cle(e.case)}"] .balise`), [{ transform: "scale(3)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 250, t);
+        const balise = couches.balises.querySelector(`[data-balise="${e.siege}:${cle(e.case)}"]`);
+        const signe = balise?.querySelector(".balise");
+        if (e.siege === pas[0]?.siege) {
+          // Nouvelle balise : rien, pas même son disque, avant l'arrivée du pion.
+          jouer(balise, [{ opacity: 0 }, { opacity: 1 }], 100, t);
+          jouer(signe, [{ transform: "scale(3)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 250, t);
+        } else jouer(signe, [{ transform: "scale(1)" }, { transform: "scale(1.8)" }, { transform: "scale(1)" }], 250, t); // déjà là : elle rapporte
         const rang = gains.get(cle(e.case)) ?? 0;
         gains.set(cle(e.case), rang + 1);
         if (e.points > 0) monter(`+${e.points}`, e.siege, e.case, rang, t);

@@ -59,9 +59,11 @@ export function ecueil(): SVGGElement {
     ...[0, 1, 2, 3, 4, 5].map((i) => svg("path", { class: "basalte", d: hexagone(3.3, colonne(i)) })),
     ...[0, 1, 2, 3, 4, 5].map((i) => fut(colonne(i), i % 2 ? "clair" : "sombre")), fut([0, 0], "haut"));
 }
+/** Le Port se reconnaît sans sa couleur : un quai bordé de clair, six bornes aux angles et une ancre. */
 export const port = (): SVGGElement => svg("g", { class: "port" },
-  svg("path", { class: "basalte", d: hexagone(9.6) }), svg("path", { class: "quai", d: hexagone(8.5) }), svg("path", { class: "bassin", d: hexagone(5.6) }),
-  ...[30, 90, 150, 210, 270, 330].map((a) => svg("circle", { class: "bollard", cx: n(polaire(7.1, a)[0]), cy: n(polaire(7.1, a)[1]), r: 0.75 })));
+  svg("path", { class: "basalte", d: hexagone(9.8) }), svg("path", { class: "bord", d: hexagone(9.2) }), svg("path", { class: "quai", d: hexagone(7.9) }),
+  svg("path", { class: "ancre", d: "M0-2.9V4.6M-2-1.1H2M-3.9 1A3.9 3.9 0 0 0 3.9 1M0-2.9A1.1 1.1 0 1 1 .01-2.9" }),
+  ...[30, 90, 150, 210, 270, 330].map((a) => svg("circle", { class: "bollard", cx: n(polaire(8.2, a)[0]), cy: n(polaire(8.2, a)[1]), r: 1.4 })));
 
 /** Colonne de l'écueil où chaque siège laisse sa balise. */
 export const COLONNES = [4, 5, 1, 2];

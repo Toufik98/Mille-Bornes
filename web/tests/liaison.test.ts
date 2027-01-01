@@ -230,6 +230,18 @@ test("connexion morte sans le dire : rouverte après l'attente", () => {
   assert.equal(sockets.length, 3);
 });
 
+test("échéance démesurée : l'attente reste bornée", () => {
+  lancer();
+  const s = sockets[0]!;
+  s.onopen();
+  s.recevoir(salon());
+  s.recevoir(etat(1, 1e12));
+  avancer(609_000);
+  assert.equal(s.fermee, false);
+  avancer(2000);
+  assert.equal(s.fermee, true);
+});
+
 test("messages d'une ancienne connexion ignorés, et plus rien après fermer", () => {
   const l = lancer();
   entrer(0);

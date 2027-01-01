@@ -4,6 +4,8 @@ import { auHasard, type Memoire } from "./memoire.ts";
 
 /** Sans nouvelles pendant ce temps alors qu'une réponse est due, la connexion est tenue pour morte. */
 const PATIENCE = 10_000;
+/** Aucun tour ne dure autant : une échéance plus longue ne doit pas laisser la page attendre sans fin. */
+const TOUR_MAX = 600_000;
 
 // --- Avant la partie ----------------------------------------------------------
 
@@ -236,7 +238,7 @@ export class Liaison {
       else this.#attendreReponse();
     }
     // Le prochain coup, joué ou par défaut, arrive au plus tard après l'échéance.
-    if (!this.#coup && message.echeance !== null) this.#attendreReponse(message.echeance + PATIENCE);
+    if (!this.#coup && message.echeance !== null) this.#attendreReponse(Math.min(message.echeance, TOUR_MAX) + PATIENCE);
     this.#suivi.etat(message);
   }
 

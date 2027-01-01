@@ -1,5 +1,5 @@
 /** Ce que toute vue du plateau doit savoir faire, et le nom des îles, commun à toutes. */
-import { type Case, type Coup, type Evenement, memeCase, type Pose, type Regles, type Vue } from "./contrat.ts";
+import { type Case, type Coup, type Dir, type Evenement, memeCase, type Pose, type Regles, type Tuile, type Vue } from "./contrat.ts";
 import type { ReponseApercu } from "./liaison.ts";
 import type { Textes } from "./textes.ts";
 
@@ -21,7 +21,12 @@ export interface Situation {
   noms: string[];
   /** La personne peut composer un coup : c'est son tour et rien n'est en attente. */
   jouable: boolean;
+  /** Coup que le guide conseille : le composeur en tire la case à viser. Absent hors de la partie guidée. */
+  visee?: Visee | null;
 }
+
+/** Coup conseillé : quel vent, dans quel sens, sur quelle case, pour aller à quelle île. */
+export interface Visee { tuile: Tuile; dir: Dir; pose: Case; ile: Case }
 
 export interface Commandes {
   jouer(coup: Coup): void;

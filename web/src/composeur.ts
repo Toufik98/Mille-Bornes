@@ -3,7 +3,7 @@
 import { type Case, type Dir, type Evenement, type Langue, memeCase, type MessageApercu, type Tuile } from "./contrat.ts";
 import { ecrire, el, remplir } from "./dom.ts";
 import type { Memoire } from "./memoire.ts";
-import type { FabriquePlateau, Plateau, Preparation } from "./plateau.ts";
+import type { FabriquePlateau, Plateau, Preparation, Reperes } from "./plateau.ts";
 import { direCase, direRefus, direTuile, type Textes } from "./textes.ts";
 import { TEXTES_PLATEAU, type TextesPlateau } from "./textesplateau.ts";
 import { iconeEquipage, iconeTuile } from "./vue2d/formes.ts";
@@ -21,9 +21,10 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
   const cadre = el("div", { class: "plateau" });
   const mots = el("div");
   const bascule = el("button", { type: "button", class: "bascule", hidden: !relief, onclick: () => void basculer(!enRelief) }, p.relief);
+  const sansRelief = el("p", { class: "sans-relief", role: "status" });
   const composeur = new Composeur(t, p, commandes, () => montrerPlateau());
   conteneur.classList.add("vue");
-  remplir(conteneur, equipages, el("div", { class: "scene" }, cadre, bascule), composeur.racine, el("details", { class: "mots" }, el("summary", {}, p.mots), mots));
+  remplir(conteneur, equipages, el("div", { class: "scene" }, cadre, bascule, sansRelief), composeur.racine, el("details", { class: "mots" }, el("summary", {}, p.mots), mots));
 
   const calme = matchMedia("(prefers-reduced-motion: reduce)");
   let plateau: Plateau;
@@ -35,7 +36,7 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
   let file: { situation: Situation; evenements: Evenement[] | null }[] = [];
   let minuterie: ReturnType<typeof setTimeout> | undefined;
 
-  const gestes = { toucher: (c: Case) => composeur.toucher(c), abandonner: () => void basculer(false) };
+  const gestes = { toucher: (c: Case) => composeur.toucher(c), abandonner: () => { void basculer(false); ecrire(sansRelief, p.sansRelief); } };
   const poserPlateau = (fabrique: FabriquePlateau) => {
     plateau?.detruire();
     remplir(cadre);
@@ -43,11 +44,12 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
     montrerPlateau();
   };
   function montrerPlateau(): void {
-    if (montree) plateau.montrer(montree, composeur.preparation, { viser: null, coordonnees: false });
+    if (montree) plateau.montrer(montree, composeur.preparation, composeur.reperes);
   }
 
   async function basculer(vers: boolean): Promise<void> {
     const moi = ++demande;
+    ecrire(sansRelief, "");
     memoire.ecrire("plateau", vers ? "3d" : "2d");
     if (vers && relief) {
       bascule.disabled = true;
@@ -57,7 +59,7 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
         enRelief = true;
         poserPlateau(creerPlateau3d);
       } catch {
-        if (!detruit && moi === demande) { enRelief = false; poserPlateau(creerPlateau2d); }
+        if (!detruit && moi === demande) { enRelief = false; poserPlateau(creerPlateau2d); ecrire(sansRelief, p.sansRelief); }
       } finally {
         bascule.disabled = false;
       }
@@ -121,7 +123,7 @@ function decrireEquipage({ vue, regles, noms }: Situation, siege: number, p: Tex
   const { score, energie } = vue.joueurs[siege]!;
   return el("li", { "aria-current": siege === vue.actif && "true" },
     el("span", { class: "lecteur" }, p.equipage(noms[siege]!, score.total, energie, regles.energie_max)),
-    el("span", { class: "fiche", "aria-hidden": "true" }, iconeEquipage(siege), el("span", { class: "nom" }, noms[siege]!),
+    el("span", { class: "fiche", "aria-hidden": "true" }, iconeEquipage(siege), el("span", { class: "nom" }, noms[siege]!), el("span", { class: "mot-elan" }, p.elan),
       el("span", { class: "points" }, el("b", {}, String(score.total)), ` ${p.points}`),
       el("span", { class: "elan" }, ...Array.from({ length: regles.energie_max }, (_, i) => el("i", { class: i < energie && "plein" })))));
 }
@@ -131,13 +133,13 @@ const estIle = (vue: Situation["vue"], c: Case): boolean => vue.iles.some((i) =>
 /** Tout ce que le plateau montre, en mots. */
 function decrire({ vue, noms }: Situation, t: Textes, p: TextesPlateau): HTMLElement[] {
   const balises = (ile: Case) => vue.joueurs.flatMap((j, s) => (j.balises.some((b) => memeCase(b, ile)) ? [noms[s]!] : []));
-  const liaisons = vue.joueurs.flatMap((j, s) => j.liaisons.map(([a, b]) => `${noms[s]} : ${direCase(t, a)} – ${direCase(t, b)}`));
+  const liaisons = vue.joueurs.flatMap((j, s) => j.liaisons.map(([a, b]) => `${noms[s]} : ${direCase(t, a, vue.iles)} – ${direCase(t, b, vue.iles)}`));
   const liste = (lignes: string[], vide: string) => (lignes.length ? el("ul", {}, ...lignes.map((l) => el("li", {}, l))) : el("p", {}, vide));
   return [
-    el("h3", {}, t.joueurs), liste(vue.joueurs.map((j, s) => `${noms[s]} : ${direCase(t, j.case)}`), ""),
-    el("h3", {}, t.iles), liste(vue.iles.map((ile) => `${direCase(t, ile)} : ${balises(ile).join(", ") || t.personne}`), ""),
+    el("h3", {}, t.joueurs), liste(vue.joueurs.map((j, s) => `${noms[s]} : ${direCase(t, j.case, vue.iles)}`), ""),
+    el("h3", {}, t.iles), liste(vue.iles.map((ile) => `${direCase(t, ile, vue.iles)} : ${balises(ile).join(", ") || t.personne}`), ""),
     el("h3", {}, p.liaisons), liste(liaisons, p.aucuneLiaison),
-    el("h3", {}, t.tuilesPosees), liste(vue.tuiles.map((x) => `${direCase(t, x.case)} : ${direTuile(t, x.tuile, x.dir)}`), t.aucuneTuile),
+    el("h3", {}, t.tuilesPosees), liste(vue.tuiles.map((x) => `${direCase(t, x.case, vue.iles)} : ${direTuile(t, x.tuile, x.dir)}`), t.aucuneTuile),
     el("h3", {}, t.offre), el("p", {}, vue.offre.map((x) => (x ? t.tuiles[x] : "—")).join(", ")),
     el("h3", {}, t.sac), el("p", {}, (Object.keys(vue.sac) as Tuile[]).map((x) => `${t.tuiles[x]} : ${vue.sac[x]}`).join(", ")),
     el("p", {}, p.derniere),
@@ -209,6 +211,26 @@ class Composeur {
       : { pose: null, trajet: [], possibles: this.#s!.vue.poses.map((c) => ({ case: c, cout: 0 })), etape: "pose" };
   }
 
+  get reperes(): Reperes {
+    return { viser: this.#aViser(), coordonnees: !this.#listes.hidden };
+  }
+  /** Ce que le guide demande maintenant : d'abord la case du vent, puis l'île quand le vent posé est le bon. */
+  #aViser(): Case | null {
+    const visee = this.#jouable ? this.#s!.visee : null;
+    if (!visee || this.#trajet.some((c) => memeCase(c, visee.ile))) return null;
+    if (!this.#ou || !memeCase(this.#ou, visee.pose)) return this.#ou ? null : visee.pose;
+    return this.#tuile === visee.tuile && this.#dir === visee.dir ? visee.ile : null;
+  }
+  /** Le vent conseillé et le bouton qui le tourne du bon côté sont marqués tant qu'il faut les toucher. */
+  #marquer(): void {
+    const visee = this.#jouable ? this.#s!.visee : null;
+    const bonne = visee?.tuile === this.#tuile;
+    for (const [i, choix] of [...this.#vents.children].entries()) choix.classList.toggle("a-toucher", !!visee && !bonne && this.#s!.vue.offre[i] === visee.tuile);
+    const ecart = visee && bonne && !this.#trajet.length ? (visee.dir - this.#dir + 6) % 6 : 0;
+    this.#rotations[0]!.classList.toggle("a-toucher", ecart > 3);
+    this.#rotations[1]!.classList.toggle("a-toucher", ecart > 0 && ecart <= 3);
+  }
+
   recevoir(s: Situation): void {
     const dedans = this.racine.contains(document.activeElement);
     const nouveau = s.seq !== this.#s?.seq;
@@ -220,7 +242,7 @@ class Composeur {
       this.#ou = this.#reponse = null;
       this.#trajet = [];
       this.#avant = [];
-      remplir(this.#case, el("option", { value: "" }, this.#p.choisir), ...s.vue.poses.map((c, i) => el("option", { value: i }, direCase(this.#t, c))));
+      remplir(this.#case, el("option", { value: "" }, this.#p.choisir), ...s.vue.poses.map((c, i) => el("option", { value: i }, direCase(this.#t, c, s.vue.iles))));
       this.#montrerVents();
     }
     this.#afficher();
@@ -234,7 +256,7 @@ class Composeur {
     if (!this.#jouable) return;
     if (!this.#ou) {
       if (this.#s!.vue.poses.some((x) => memeCase(x, c))) this.#poser(c);
-      else ecrire(this.#consigne, this.#p.consigne.poseInterdite);
+      else ecrire(this.#consigne, this.#raison(c));
     } else if (this.#reponse) {
       const vers = this.#reponse.atteignables.find((a) => memeCase(a.case, c));
       if (vers) this.#aller(vers.par);
@@ -242,10 +264,17 @@ class Composeur {
     }
   }
 
+  /** Pourquoi le serveur ne propose pas cette case : ce qu'on y voit, ou à défaut le tour d'avant. */
+  #raison(c: Case): string {
+    const { vue } = this.#s!, { refusee } = this.#p.consigne;
+    return c[0] === 0 && c[1] === 0 ? refusee.port : estIle(vue, c) ? refusee.ile : vue.joueurs.some((j) => memeCase(j.case, c)) ? refusee.equipage : refusee.recente;
+  }
+
   /** Au clavier, les listes remplacent le plateau ; elles restent ouvertes d'un tour à l'autre. */
   #basculerListes(): void {
     this.#listes.hidden = !this.#listes.hidden;
     this.#ouvrirListes.ariaExpanded = String(!this.#listes.hidden);
+    this.#change();
     if (!this.#listes.hidden) this.#case.focus();
   }
 
@@ -350,8 +379,9 @@ class Composeur {
     }
     this.#case.value = this.#ou ? String(s.vue.poses.findIndex((c) => memeCase(c, this.#ou!))) : "";
     const choix = (r?.atteignables ?? []).map((a, i) => ({ a, i, ile: estIle(s.vue, a.case) })).sort((x, y) => Number(y.ile) - Number(x.ile) || x.a.cout - y.a.cout);
-    remplir(this.#destination, ...choix.map(({ a, i, ile }) => el("option", { value: i }, p.option(`${direCase(this.#t, a.case)}${ile ? ` (${p.ile})` : ""}`, a.cout))));
+    remplir(this.#destination, ...choix.map(({ a, i }) => el("option", { value: i }, p.option(direCase(this.#t, a.case, s.vue.iles), a.cout))));
     this.#destination.disabled = this.#yAller.disabled = !choix.length;
+    this.#marquer();
     this.#change();
   }
 }

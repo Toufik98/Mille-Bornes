@@ -1,7 +1,8 @@
 /** Plateau en SVG. Masqué aux aides techniques : le composeur et la description disent tout ce qu'il montre. */
 import { type Case, type Evenement, memeCase, type Vue } from "../contrat.ts";
 import type { FabriquePlateau, Preparation } from "../plateau.ts";
-import type { Situation } from "../vue.ts";
+import { TEXTES_PLATEAU } from "../textesplateau.ts";
+import { lettresDesIles, type Situation } from "../vue.ts";
 import { centre, COLONNES, colonne, dalle, ecueil, hexagone, n, type Point, place, port, silhouette, svg } from "./formes.ts";
 
 const RAYON = 3;
@@ -21,12 +22,13 @@ function placesDesPions(vue: Vue): Point[] {
   });
 }
 
-export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
+export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
   const couche = (classe: string) => svg("g", { class: classe });
   const couches = {
-    ciel: couche("ciel"), tuiles: couche("tuiles"), iles: couche("iles"), liaisons: couche("liaisons"), possibles: couche("possibles"), pions: couche("pions"),
-    balises: couche("balises"), trajet: couche("trajet"), effets: couche("effets"), prises: couche("prises"),
+    ciel: couche("ciel"), tuiles: couche("tuiles"), iles: couche("iles"), liaisons: couche("liaisons"), lettres: couche("lettres"), possibles: couche("possibles"), pions: couche("pions"),
+    balises: couche("balises"), trajet: couche("trajet"), cible: couche("cible"), effets: couche("effets"), prises: couche("prises"),
   };
+  const textes = TEXTES_PLATEAU[langue];
   const racine = svg("svg", { class: "plateau2d", viewBox: "-63.5 -56.5 127 113", "aria-hidden": "true", focusable: "false" }, ...Object.values(couches));
   couches.ciel.append(...CASES.map((c) => {
     const [x, y] = centre(c);
@@ -53,7 +55,6 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
   const arreter = () => {
     for (const a of animations) a.cancel();
     animations = [];
-    couches.effets.replaceChildren();
   };
 
   function dessiner({ vue, siege }: Situation): void {
@@ -70,6 +71,14 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
       return svg("g", { transform: place([x + dx * 1.25, y + dy * 1.25]), "data-balise": `${s}:${cle(b)}` },
         svg("circle", { class: "feu", r: 3 }), svg("g", { transform: "scale(.42)" }, silhouette(s, "balise")));
     })));
+    // Un pion couvre le milieu de son île : la lettre passe alors dessous.
+    const lettres = lettresDesIles(vue.iles);
+    couches.lettres.replaceChildren(...vue.iles.map((ile, i) => {
+      const [x, y] = centre(ile);
+      const lettre = svg("text", { class: "lettre", "data-ile": lettres[i]!, "data-ou": cle(ile), x: n(x), y: n(y + (vue.joueurs.some((j) => memeCase(j.case, ile)) ? 9.9 : 2.1)) });
+      lettre.textContent = lettres[i]!;
+      return lettre;
+    }));
     const places = placesDesPions(vue);
     const taille = (c: Case) => [1.2, 1.2, 1, 0.82, 0.76][vue.joueurs.filter((j) => memeCase(j.case, c)).length]!;
     pions = vue.joueurs.map((j, s) => svg("g", { class: `equipage${s === vue.actif ? " actif" : ""}${s === siege ? " moi" : ""}`, transform: place(places[s]!), "data-siege": s },
@@ -118,6 +127,15 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
     ].filter((x) => x !== false && x != null && x !== undefined) as SVGElement[]);
   }
 
+  let visee: Case | null = null;
+  /** Case à toucher d'après le guide : une forme à part, un repère au-dessus de la case, et pas seulement une couleur. */
+  function viser(c: Case | null): void {
+    if (c === visee || (c && visee && memeCase(c, visee))) return;
+    visee = c;
+    couches.cible.replaceChildren(...(c ? [svg("g", { transform: place(centre(c)), "data-cible": cle(c) },
+      svg("path", { class: "cadre", d: hexagone(9.2) }), svg("path", { class: "pointe", d: "M-4.4-13.6H4.4L0-7Z" }))] : []));
+  }
+
   /** Enchaîne les évènements d'un coup, de l'état d'avant à celui déjà dessiné. Le navigateur s'arrête seul à la fin. */
   function animer(evenements: Evenement[]): void {
     const posee = evenements.find((e) => e.type === "tuile_posee");
@@ -142,7 +160,6 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
       jouer(pion, route.map(([x, y]) => ({ transform: `translate(${n(x)}px, ${n(y)}px)` })), 280 * pas.length, debutDuVol, "linear"); // vitesse égale : chaque case est atteinte à l'instant compté plus bas
     }
     t = debutDuVol;
-    const gains = new Map<string, number>();
     for (const e of evenements) {
       if (e.type === "pas") t += 280;
       else if (e.type === "balise") {
@@ -153,37 +170,46 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
           jouer(balise, [{ opacity: 0 }, { opacity: 1 }], 100, t);
           jouer(signe, [{ transform: "scale(3)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], 250, t);
         } else jouer(signe, [{ transform: "scale(1)" }, { transform: "scale(1.8)" }, { transform: "scale(1)" }], 250, t); // déjà là : elle rapporte
-        const rang = gains.get(cle(e.case)) ?? 0;
-        gains.set(cle(e.case), rang + 1);
-        if (e.points > 0) monter(`+${e.points}`, e.siege, e.case, rang, t);
+        if (e.points > 0) monter(textes.gain(e.points), e.siege, e.case, t);
       } else if (e.type === "liaison") {
         const noeud = couches.liaisons.querySelector(`[data-liaison="${e.siege}:${[cle(e.a), cle(e.b)].sort().join("/")}"]`);
         jouer(noeud, [{ opacity: 0 }, { opacity: 1 }], 300, t);
-      } else if (e.type === "conserve" && e.gain > 0) monter(`+${e.gain}`, e.siege, montree!.joueurs[e.siege]!.case, 0, t);
+      } else if (e.type === "conserve" && e.gain > 0) monter(textes.elanGagne(e.gain), null, montree!.joueurs[e.siege]!.case, t);
     }
 
-    function monter(texte: string, s: number, ou: Case, rang: number, quand: number): void {
+    /** Un gain par ligne : celui d'un autre équipage, ou du coup d'avant, n'est jamais recouvert. Rien ne sort du plateau. */
+    function monter(texte: string, s: number | null, ou: Case, quand: number): void {
       const [x, y] = centre(ou);
-      const mot = svg("text", { class: `gain siege-${s % 4}`, x: n(x + rang * 9), y: n(y - 8) });
-      mot.textContent = texte;
+      const rang = couches.effets.querySelectorAll(`[data-gain="${cle(ou)}"]`).length;
+      const demi = texte.length * 1.9 + (s === null ? 2 : 5), bord = 63.5 - demi;
+      // Près du haut, la pile descend sous le pion au lieu de monter.
+      const ligne = y < -25 ? y + 13 + rang * 8.4 : y - 11 - rang * 8.4;
+      const ecrit = svg("text", { x: s === null ? 0 : 3, y: 2.1 });
+      ecrit.textContent = texte;
+      const mot = svg("g", { class: `gain ${s === null ? "elan-gagne" : `siege-${s % 4}`}`, "data-gain": cle(ou) },
+        svg("g", { transform: place([Math.max(-bord, Math.min(bord, x)), ligne]) }, svg("rect", { x: n(-demi), y: -3.9, width: n(demi * 2), height: 7.8, rx: 3.9 }), ecrit,
+          s !== null && svg("g", { transform: `${place([4.4 - demi, 0])} scale(.42)` }, silhouette(s, "balise"))));
       couches.effets.append(mot);
       const a = mot.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none", offset: 0.2 }, { opacity: 1, transform: "translateY(-2px)", offset: 0.75 }, { opacity: 0, transform: "translateY(-5px)" }],
-        { duration: 1100, delay: quand, fill: "both" });
+        { duration: 2000, delay: quand, fill: "both" });
       a.onfinish = () => mot.remove();
-      animations.push(a);
     }
   }
 
   return {
-    montrer(situation, preparation) {
+    montrer(situation, preparation, reperes) {
       // Même seq, même plateau : seule la préparation change, et le coup en train de se jouer continue dessous.
       if (situation.seq !== seq) {
+        // Un saut en arrière ou en avant n'a plus rien à voir avec les gains affichés ; le coup suivant, si.
+        if (situation.seq !== (seq ?? 0) + 1) couches.effets.replaceChildren();
         seq = situation.seq;
         arreter();
         derniere = null;
         dessiner(situation);
       }
       preparer(situation.vue, situation.siege, preparation);
+      viser(reperes.viser);
+      racine.classList.toggle("reperee", reperes.coordonnees);
     },
     animer,
     detruire() {

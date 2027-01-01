@@ -54,4 +54,5 @@ export function noterPlace(memoire: Memoire, code: string): void {
 export function oublierPlace(memoire: Memoire, code: string): void {
   memoire.ecrire("salons", salons(memoire).filter((c) => c !== code).join(" "));
   memoire.effacer(`coup.${code}`);
+  if (memoire.lire("guide") === code) memoire.effacer("guide");
 }

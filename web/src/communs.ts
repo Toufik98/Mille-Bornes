@@ -71,7 +71,7 @@ export function tableauDesScores(page: Page, vue: Vue, noms: string[], presents:
       el("th", { scope: "row" }, noms[s]!,
         j.automate && el("small", {}, ` ${t.automate}`),
         !j.automate && presents?.[s] === false && el("small", {}, ` ${t.absent}`)),
-      ...[j.score.total, j.score.balises, j.score.liaisons, j.energie, direCase(t, j.case)].map((v) => el("td", {}, String(v)))))));
+      ...[j.score.total, j.score.balises, j.score.liaisons, j.energie, direCase(t, j.case, vue.iles)].map((v) => el("td", {}, String(v)))))));
 }
 
 export const direTour = (t: Textes, vue: Vue, regles: Regles): string =>

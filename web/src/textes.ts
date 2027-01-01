@@ -1,5 +1,6 @@
 /** Tous les textes de la page. Aucun nombre des règles ici : ils sont lus dans la partie. */
 import type { Case, Dir, Evenement, Langue, Origine, Tuile } from "./contrat.ts";
+import { lettreDe } from "./vue.ts";
 
 /** Nom du jeu, écrit ici seulement : titres, clés de stockage et chemin public en viennent. */
 export const NOM = "Rafalune";
@@ -44,7 +45,7 @@ const fr = {
   reste: (s: number) => `Temps restant : ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`,
   bientot: "Il ne reste que quelques secondes.",
   scores: "Scores",
-  colonnes: ["Équipage", "Points", "Balises", "Liaisons", "Élan", "Case"],
+  colonnes: ["Équipage", "Points", "dont balises", "dont liaisons", "Élan", "Case"],
   remplace: "L'automate joue à votre place.",
   reprendre: "Reprendre ma place",
   journal: "Derniers coups",
@@ -59,6 +60,9 @@ const fr = {
   fini: "Partie finie",
   gagne: "Vous avez gagné !",
   gagnant: (noms: string[]) => (noms.length > 1 ? `Victoire partagée : ${noms.join(", ")}.` : `Victoire de : ${noms[0]}.`),
+  rejouer: "Rejouer",
+  vraiePartie: "Jouer une vraie partie",
+  nouveauSalon: "Nouveau salon",
   revoir: "Revoir la partie",
   lienRelecture: "Lien de la relecture",
   relecture: "Relecture",
@@ -73,6 +77,9 @@ const fr = {
   graine: "Graine",
   empreinte: "Empreinte finale",
   port: "Port",
+  ile: (lettre: string) => `île ${lettre}`,
+  /** Le même lieu, dans une phrase. */
+  leLieu: (lieu: string) => (lieu === "Port" ? "le Port" : lieu.replace(/^île/, "l'île")),
   iles: "Îles",
   personne: "aucune balise",
   tuilesPosees: "Tuiles posées",
@@ -84,21 +91,24 @@ const fr = {
   tuiles: { brise: "Courant", fourche: "Fourche", tourbillon: "Tourbillon" } satisfies Record<Tuile, string>,
   sensNoms: ["est", "sud-est", "sud-ouest", "ouest", "nord-ouest", "nord-est"],
   vers: (sens: string) => `vers ${/^[eo]/.test(sens) ? "l'" : "le "}${sens}`,
+  deuxPoints: "\u00a0: ",
   origines: { joueur: "", defaut: " (absence, coup par défaut)", automate: " (automate)" } satisfies Record<Origine, string>,
   phrases: {
-    pose: (nom: string, tuile: string, ou: string) => `${nom} pose : ${tuile} en ${ou}`,
     conserve: (gain: number) => `reste sur place, élan +${gain}`,
-    va: (ou: string) => `va en ${ou}`,
-    balise: (nom: string, points: number, ou: string) => `${nom} +${points} en ${ou}`,
+    va: (ou: string) => `rejoint ${ou}`,
+    gain: (points: number, ou: string) => `+${points} sur ${ou}`,
+    partage: (nom: string, points: number) => `${nom} +${points}`,
     liaison: (a: string, b: string) => `relie ${a} et ${b}`,
+    pose: (tuile: string, ou: string) => `Vent posé : ${tuile} en ${ou}`,
   },
   guide: {
     passer: "Passer l'explication",
-    etapes: {
-      0: "Posez le Courant en (1, 0), vers l'est. Allez ensuite jusqu'à l'île (3, 0) : vous y laissez une balise et vous la reliez au Port.",
-      2: "Posez le Courant en (2, 1), vers le sud-ouest, puis rejoignez l'île (1, 2). Trois îles reliées comptent plus que des îles isolées.",
-      4: "L'autre équipage a rejoint une de vos îles : cela vous rapporte aussi. Vous n'avez plus d'élan : posez une tuile sans bouger pour en reprendre.",
-    } as Record<number, string>,
+    versLePort: (ile: string) => `Posez le Courant sur la case marquée, vers l'est. Allez ensuite à l'île ${ile} : vous y laissez une balise et vous la reliez au Port.`,
+    plusLoin: (ile: string, de: string) => `Posez le Courant sur la case marquée, vers le sud-ouest, puis allez à l'île ${ile}. Reliée à l'île ${de} et au Port, elle agrandit votre groupe.`,
+    partage: (ile: string, points: number) => `L'autre équipage a rejoint l'île ${ile}, où vous avez une balise : vous gagnez ${points} point${points > 1 ? "s" : ""}.`,
+    sansElan: "Vous n'avez plus d'élan : posez un vent et restez ici pour en reprendre.",
+    autresVents: "La Fourche souffle dans deux directions voisines, le Tourbillon dans toutes. Quitter une case sans vent coûte de l'élan.",
+    chercher: "Choisissez une île sans votre balise et posez un vent qui y mène : avancer dans le sens du vent ne coûte rien.",
   },
   motifs: {
     tuile_absente: "Cette tuile n'est plus dans l'offre.",
@@ -170,7 +180,7 @@ const en: typeof fr = {
   reste: (s) => `Time left: ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`,
   bientot: "Only a few seconds left.",
   scores: "Scores",
-  colonnes: ["Crew", "Points", "Beacons", "Links", "Momentum", "Space"],
+  colonnes: ["Crew", "Points", "from beacons", "from links", "Mo\u00admen\u00adtum", "Space"],
   remplace: "The computer is playing for you.",
   reprendre: "Take my seat back",
   journal: "Latest moves",
@@ -185,6 +195,9 @@ const en: typeof fr = {
   fini: "Game over",
   gagne: "You won!",
   gagnant: (noms) => (noms.length > 1 ? `Shared win: ${noms.join(", ")}.` : `Winner: ${noms[0]}.`),
+  rejouer: "Play again",
+  vraiePartie: "Play a real game",
+  nouveauSalon: "New room",
   revoir: "Watch the replay",
   lienRelecture: "Replay link",
   relecture: "Replay",
@@ -199,6 +212,8 @@ const en: typeof fr = {
   graine: "Seed",
   empreinte: "Final fingerprint",
   port: "Harbour",
+  ile: (lettre) => `island ${lettre}`,
+  leLieu: (lieu) => (lieu === "Harbour" ? "the Harbour" : lieu),
   iles: "Islands",
   personne: "no beacon",
   tuilesPosees: "Tiles on the board",
@@ -210,21 +225,24 @@ const en: typeof fr = {
   tuiles: { brise: "Current", fourche: "Fork", tourbillon: "Whirlwind" },
   sensNoms: ["east", "south-east", "south-west", "west", "north-west", "north-east"],
   vers: (sens) => `towards ${sens}`,
+  deuxPoints: ": ",
   origines: { joueur: "", defaut: " (away, default move)", automate: " (computer)" },
   phrases: {
-    pose: (nom, tuile, ou) => `${nom} places: ${tuile} at ${ou}`,
-    conserve: (gain) => `stays, momentum +${gain}`,
+    conserve: (gain) => `stays put, momentum +${gain}`,
     va: (ou) => `goes to ${ou}`,
-    balise: (nom, points, ou) => `${nom} +${points} at ${ou}`,
+    gain: (points, ou) => `+${points} on ${ou}`,
+    partage: (nom, points) => `${nom} +${points}`,
     liaison: (a, b) => `links ${a} and ${b}`,
+    pose: (tuile, ou) => `Wind placed: ${tuile} at ${ou}`,
   },
   guide: {
     passer: "Skip the explanation",
-    etapes: {
-      0: "Place the Current at (1, 0), towards east. Then go to the island at (3, 0): you leave a beacon there and link it to the Harbour.",
-      2: "Place the Current at (2, 1), towards south-west, then reach the island at (1, 2). Three linked islands are worth more than separate ones.",
-      4: "The other crew reached one of your islands: that earns you something too. You have no momentum left: place a tile without moving to get some back.",
-    },
+    versLePort: (ile) => `Place the Current on the marked space, towards east. Then go to island ${ile}: you leave a beacon there and link it to the Harbour.`,
+    plusLoin: (ile, de) => `Place the Current on the marked space, towards south-west, then go to island ${ile}. Linked to island ${de} and the Harbour, it makes your group larger.`,
+    partage: (ile, points) => `The other crew reached island ${ile}, where you have a beacon: you earn ${points} point${points > 1 ? "s" : ""}.`,
+    sansElan: "You have no momentum left: place a wind and stay here to get some back.",
+    autresVents: "The Fork blows in two neighbouring directions, the Whirlwind in all of them. Leaving a space with no wind costs momentum.",
+    chercher: "Choose an island without your beacon and place a wind that leads to it: moving along the wind costs nothing.",
   },
   motifs: {
     tuile_absente: "That tile is no longer on offer.",
@@ -263,23 +281,31 @@ export const TEXTES: Record<Langue, Textes> = { fr, en };
 export const direRefus = (t: Textes, code: string, motif?: string): string =>
   (motif && t.motifs[motif]) || t.refus[code] || t.refus.autre!;
 
-export const direCase = (t: Textes, c: Case): string => (c[0] === 0 && c[1] === 0 ? t.port : `(${c[0]}, ${c[1]})`);
+/** « Port », « île E », ou les coordonnées d'une case de ciel. */
+export function direCase(t: Textes, c: Case, iles: Case[]): string {
+  if (c[0] === 0 && c[1] === 0) return t.port;
+  const lettre = lettreDe(iles, c);
+  return lettre ? t.ile(lettre) : `(${c[0]}, ${c[1]})`;
+}
 
 export const direTuile = (t: Textes, tuile: Tuile, dir: Dir): string =>
   tuile === "tourbillon" ? t.tuiles.tourbillon : `${t.tuiles[tuile]} ${t.vers(t.sensNoms[dir]!)}`;
 
-/** Un coup en une phrase, lue à voix haute et gardée dans le journal. */
-export function direCoup(t: Textes, evenements: Evenement[], noms: string[], siege: number, origine: Origine): string {
-  const morceaux: string[] = [];
-  let arrivee: Case | null = null;
-  const effets: string[] = [];
+/** Un coup, lu à voix haute et gardé dans le journal : d'abord les îles et les gains, puis le vent posé. */
+export function direCoup(t: Textes, evenements: Evenement[], noms: string[], siege: number, origine: Origine, iles: Case[]): string {
+  const faits: string[] = [], partages: string[] = [], liaisons: string[] = [];
+  const lieu = (c: Case) => t.leLieu(direCase(t, c, iles));
+  let arrivee: Case | null = null, pose = "";
   for (const e of evenements) {
-    if (e.type === "tuile_posee") morceaux.push(t.phrases.pose(noms[siege]!, direTuile(t, e.tuile, e.dir), direCase(t, e.case)) + t.origines[origine]);
-    else if (e.type === "conserve") morceaux.push(t.phrases.conserve(e.gain));
+    if (e.type === "tuile_posee") pose = `${t.phrases.pose(direTuile(t, e.tuile, e.dir), direCase(t, e.case, iles))}.`;
+    else if (e.type === "conserve") faits.push(t.phrases.conserve(e.gain));
     else if (e.type === "pas") arrivee = e.vers;
-    else if (e.type === "balise") effets.push(t.phrases.balise(noms[e.siege]!, e.points, direCase(t, e.case)));
-    else if (e.type === "liaison") effets.push(t.phrases.liaison(direCase(t, e.a), direCase(t, e.b)));
+    else if (e.type === "balise" && e.siege === siege) {
+      faits.push(t.phrases.gain(e.points, lieu(e.case)));
+      arrivee = null; // déjà dite par son gain
+    } else if (e.type === "balise") partages.push(t.phrases.partage(noms[e.siege]!, e.points));
+    else if (e.type === "liaison") liaisons.push(t.phrases.liaison(lieu(e.a), lieu(e.b)));
   }
-  if (arrivee) morceaux.push(t.phrases.va(direCase(t, arrivee)));
-  return `${[...morceaux, ...effets].join(", ")}.`;
+  if (arrivee) faits.push(t.phrases.va(lieu(arrivee)));
+  return `${noms[siege]}${t.origines[origine]}${t.deuxPoints}${[...faits, ...liaisons, ...partages].join(", ")}. ${pose}`;
 }

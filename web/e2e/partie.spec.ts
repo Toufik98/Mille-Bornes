@@ -89,7 +89,8 @@ async function jusquALaFin(page: Page, jouer: () => Promise<void>) {
 const nouvelle = (navigateur: Browser, locale = "fr-FR") =>
   navigateur.newContext({ baseURL: test.info().project.use.baseURL, locale, viewport: { width: 360, height: 740 } }).then((c) => c.newPage());
 
-test("deux navigateurs : partie entière, serveur tué au milieu, page rechargée, fin et relecture", async ({ page: a, playwright }) => {
+// @panne : il tue l'API. test.sh le joue à part, car une partie lancée au même moment par un autre essai échouerait.
+test("deux navigateurs : partie entière, serveur tué au milieu, page rechargée, fin et relecture", { tag: "@panne" }, async ({ page: a, playwright }) => {
   test.setTimeout(240_000);
   const autre = await playwright.chromium.launch();
   const b = await nouvelle(autre, "en-GB");
@@ -126,8 +127,9 @@ test("deux navigateurs : partie entière, serveur tué au milieu, page rechargé
     for (const p of pages) await expect.poll(() => seq(p), { timeout: 15_000 }).toBe(joues);
   }
   await expect(b.getByRole("heading", { name: "Game over" })).toBeVisible();
-  const cases = (p: Page) => p.locator(".scores tbody td").allTextContents();
-  const finales = (await cases(a)).map((x) => x.replace("Port", "Harbour"));
+  // Une page est en français, l'autre en anglais : mêmes cases, dites dans chaque langue.
+  const cases = async (p: Page) => (await p.locator(".scores tbody td").allTextContents()).map((x) => x.replace("Port", "Harbour").replace("île", "island"));
+  const finales = await cases(a);
   expect(finales).toEqual(await cases(b));
 
   await a.getByRole("link", { name: "Revoir la partie" }).click();
@@ -135,7 +137,7 @@ test("deux navigateurs : partie entière, serveur tué au milieu, page rechargé
   await a.getByRole("button", { name: "Coup suivant" }).click();
   await expect(a.getByText(/^Coup 1 sur /)).toBeVisible();
   await a.getByRole("button", { name: "Fin" }).click();
-  expect((await cases(a)).map((x) => x.replace("Port", "Harbour"))).toEqual(finales);
+  expect(await cases(a)).toEqual(finales);
   expect(await debordement(a)).toBeLessThanOrEqual(0);
   // Le lien suffit à une personne qui n'a pas joué.
   const c = await nouvelle(autre);
@@ -477,7 +479,12 @@ test("îles par leur lettre, coordonnées seulement quand la liste est ouverte",
   await page.getByRole("button", { name: "Partie guidée" }).click();
   await jouerLeTourGuide(page, "1,0", 0, "3,0");
   await expect(dire(page)).toContainText("Tour 3 ");
-  await expect(page.locator(".plateau2d .lettre")).toHaveText(["E", "G", "H", "F", "D", "B", "A", "C"]);
+  // Chaque lettre est écrite sur sa case : de haut en bas, puis de gauche à droite.
+  const lettres = await page.evaluate(() => [...document.querySelectorAll(".plateau2d .lettre")].map((e) => {
+    const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    return `${e.textContent} ${document.elementsFromPoint(x, y).find((d) => d.matches(".prise"))?.getAttribute("data-case")}`;
+  }));
+  expect(lettres.sort()).toEqual(["A 1,-3", "B -1,-2", "C 2,-2", "D -3,0", "E 3,0", "F -2,2", "G 1,2", "H -1,3"]);
   await expect(page.locator(".journal li").last()).toHaveText(/^\S+ \(vous\)\s: \+3 sur l'île E, relie le Port et l'île E\. Vent posé\s: Courant vers l'est en \(1, 0\)\.$/);
   await expect(page.locator(".scores tbody tr").first().locator("td").last()).toHaveText("île E");
   const ciel = page.locator(".coordonnees").first();

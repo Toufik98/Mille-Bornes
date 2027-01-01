@@ -88,7 +88,8 @@ jouer $reprise >/dev/null
 if [ -n "${E2E:-}" ]; then
   export ADRESSE=$address
   export REDEMARRER="docker compose -f $PWD/docker-compose.yml kill -s KILL rafalune-api && docker compose -f $PWD/docker-compose.yml up -d --no-build --wait rafalune-api"
-  (cd web && npx playwright test --workers=2)
+  # L'essai qui tue l'API passe seul, après les autres : il couperait leurs parties.
+  (cd web && npx playwright test --workers=2 --grep-invert @panne && npx playwright test --grep @panne)
 else
   echo "NON VÉRIFIÉ ici : la page dans un navigateur (E2E=1 ./test.sh)"
 fi

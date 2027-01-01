@@ -21,7 +21,7 @@ If something fails: `docker compose ps`, then `docker compose logs`.
 ## Test
 
 `./test.sh` builds the images, runs their tests, then tries a separate copy of the application; your running instance
-and its data are left alone. `E2E=1 ./test.sh` adds the tests in two browsers, after `npm ci` and
+and its data are left alone. `E2E=1 ./test.sh` adds the browser tests, in Chromium, after `npm ci` and
 `npx playwright install chromium` in `web/`. `./scan.sh` then looks for secrets and known vulnerabilities. CI runs
 everything.
 

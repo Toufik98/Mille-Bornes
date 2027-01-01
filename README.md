@@ -21,7 +21,7 @@ les parties. En cas de problème : `docker compose ps`, puis `docker compose log
 ## Tester
 
 `./test.sh` construit les images, lance leurs tests puis essaie une copie de l'ensemble, sans toucher à l'instance
-lancée ni à ses données. `E2E=1 ./test.sh` y ajoute les essais dans deux navigateurs, après `npm ci` et
+lancée ni à ses données. `E2E=1 ./test.sh` y ajoute les essais de navigateur, dans Chromium, après `npm ci` et
 `npx playwright install chromium` dans `web/`. `./scan.sh` cherche ensuite des secrets et des failles connues. La CI
 lance tout.
 

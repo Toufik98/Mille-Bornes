@@ -7,7 +7,7 @@ import { Etat, remplace } from "./etat.ts";
 import { conseiller } from "./guide.ts";
 import { creerPartie, type EtatLiaison, lancerPartie, Liaison, Refus } from "./liaison.ts";
 import { noterPlace, oublierPlace } from "./memoire.ts";
-import { direCoup, direRefus } from "./textes.ts";
+import { direCoup, direDepartage, direRefus } from "./textes.ts";
 import type { FabriqueVue, Situation, VuePlateau } from "./vue.ts";
 
 const COUPS_AU_JOURNAL = 8;
@@ -225,11 +225,12 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
   function montrerFin(): void {
     const { vue, siege, relecture } = deroulement.montre!;
     changer("fin", t.fini);
-    const { gagnants } = vue.fin!;
+    const { gagnants } = vue.fin!, departage = direDepartage(t, vue);
     const recherche = `?relecture=${relecture}`;
     remplir(corps,
       el("div", { class: "resultats" },
-        el("p", { class: "resultat" }, gagnants.includes(siege) && gagnants.length === 1 ? t.gagne : t.gagnant(gagnants.map((g) => nomsDesSieges(page, vue, siege)[g]!)))),
+        el("p", { class: "resultat" }, gagnants.includes(siege) && gagnants.length === 1 ? t.gagne : t.gagnant(gagnants.map((g) => nomsDesSieges(page, vue, siege)[g]!))),
+        " ", departage && el("p", { class: "departage" }, departage)),
       el("div", { class: "choix suites" },
         el("button", { type: "button", class: "principal", id: "rejouer", onclick: () => void rejouer() }, { solo: t.rejouer, guide: t.vraiePartie, salon: t.nouveauSalon }[etat.salon!.mode]),
         relecture && el("a", { href: page.adresse(recherche), class: "bouton", onclick: suivre(page, recherche) }, t.revoir),

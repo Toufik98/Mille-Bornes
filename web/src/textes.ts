@@ -1,5 +1,5 @@
 /** Tous les textes de la page. Aucun nombre des règles ici : ils sont lus dans la partie. */
-import type { Case, Dir, Evenement, Langue, Origine, Tuile } from "./contrat.ts";
+import type { Case, Dir, Evenement, Langue, Origine, Tuile, Vue } from "./contrat.ts";
 import { lettreDe } from "./vue.ts";
 
 /** Nom du jeu, écrit ici seulement : titres, clés de stockage et chemin public en viennent. */
@@ -60,6 +60,12 @@ const fr = {
   fini: "Partie finie",
   gagne: "Vous avez gagné !",
   gagnant: (noms: string[]) => (noms.length > 1 ? `Victoire partagée : ${noms.join(", ")}.` : `Victoire de : ${noms[0]}.`),
+  /** Pourquoi, à égalité de points, la victoire revient à l'un ou se partage. */
+  departage: {
+    balises: (points: number, plus: number, moins: number) => `Égalité à ${points} points\u00a0: le nombre de balises départage, ${plus} contre ${moins}.`,
+    elan: (points: number, plus: number, moins: number) => `Égalité à ${points} points, avec autant de balises\u00a0: l'élan restant départage, ${plus} contre ${moins}.`,
+    parfaite: "Mêmes points, mêmes balises et même élan\u00a0: rien ne les départage.",
+  },
   rejouer: "Rejouer",
   vraiePartie: "Jouer une vraie partie",
   nouveauSalon: "Nouveau salon",
@@ -198,6 +204,11 @@ const en: typeof fr = {
   fini: "Game over",
   gagne: "You won!",
   gagnant: (noms) => (noms.length > 1 ? `Shared win: ${noms.join(", ")}.` : `Winner: ${noms[0]}.`),
+  departage: {
+    balises: (points, plus, moins) => `Tied at ${points} points: the number of beacons decides, ${plus} to ${moins}.`,
+    elan: (points, plus, moins) => `Tied at ${points} points, with as many beacons: the momentum left decides, ${plus} to ${moins}.`,
+    parfaite: "Same points, same beacons and same momentum: nothing separates them.",
+  },
   rejouer: "Play again",
   vraiePartie: "Play a real game",
   nouveauSalon: "New room",
@@ -299,6 +310,18 @@ export function direCiel(t: Textes, c: Case, iles: Case[]): string {
   const reperes = voisins.map(([q, r], dir) => ({ dir, lieu: direCase(t, [c[0] - q, c[1] - r], iles) })).filter((x) => !x.lieu.startsWith("("));
   reperes.sort((a, b) => Number(b.lieu === t.port) - Number(a.lieu === t.port) || a.lieu.localeCompare(b.lieu));
   return reperes[0] ? t.ciel(t.sensNoms[reperes[0].dir]!, reperes[0].lieu) : direCase(t, c, iles);
+}
+
+/** Ce qui donne la victoire à égalité de points ; vide si les points suffisent. Même ordre que le serveur : points, balises, élan. */
+export function direDepartage(t: Textes, vue: Vue): string {
+  const { gagnants } = vue.fin!;
+  const comptes = vue.joueurs.map((j, siege) => ({ siege, points: j.score.total, balises: j.balises.filter((c) => c[0] !== 0 || c[1] !== 0).length, elan: j.energie }));
+  const gagnant = comptes[gagnants[0]!]!;
+  const egaux = comptes.filter((c) => c.points === gagnant.points && !gagnants.includes(c.siege));
+  const memesBalises = egaux.filter((c) => c.balises === gagnant.balises);
+  if (memesBalises.length) return t.departage.elan(gagnant.points, gagnant.elan, Math.max(...memesBalises.map((c) => c.elan)));
+  if (egaux.length) return t.departage.balises(gagnant.points, gagnant.balises, Math.max(...egaux.map((c) => c.balises)));
+  return gagnants.length > 1 ? t.departage.parfaite : "";
 }
 
 export const direTuile = (t: Textes, tuile: Tuile, dir: Dir): string =>

@@ -4,7 +4,7 @@ import type { Relecture } from "./contrat.ts";
 import { ecrire, el, remplir } from "./dom.ts";
 import { lireRelecture, Refus } from "./liaison.ts";
 import { suivre } from "./partie.ts";
-import { direCoup, direRefus } from "./textes.ts";
+import { direCoup, direDepartage, direRefus } from "./textes.ts";
 import type { FabriqueVue, VuePlateau } from "./vue.ts";
 
 export function ouvrirRelecture(racine: HTMLElement, page: Page, id: string, creerVue: FabriqueVue): Ecran {
@@ -42,7 +42,7 @@ export function ouvrirRelecture(racine: HTMLElement, page: Page, id: string, cre
       const vue = etape?.vue ?? partie.depart;
       const noms = nomsDesSieges(page, vue, null);
       ecrire(etat, `${t.etape(ici, total)}.`);
-      const resultat = vue.fin ? [t.gagnant(vue.fin.gagnants.map((g) => noms[g]!))] : [];
+      const resultat = vue.fin ? [t.gagnant(vue.fin.gagnants.map((g) => noms[g]!)), direDepartage(t, vue)] : [];
       // Sous le plateau : une phrase plus ou moins longue ne déplace ni lui, ni les boutons.
       ecrire(coup, [...resultat, etape && direCoup(t, etape.evenements, noms, (ici - 1) % vue.joueurs.length, etape.origine, vue.iles)].filter(Boolean).join(" "));
       voix.dire(`${etat.textContent} ${coup.textContent}`);

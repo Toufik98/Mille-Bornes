@@ -1,6 +1,6 @@
-/** Un coup se joue, puis tout l'écran passe à l'état suivant d'un seul tenant. */
+/** Un coup se joue, puis tout l'écran passe à l'état suivant d'un seul tenant. Et la fin dit pourquoi l'on gagne. */
 import { expect, type Page, test } from "@playwright/test";
-import type { Vue } from "../src/contrat.ts";
+import type { Relecture, Vue } from "../src/contrat.ts";
 import { joueur, observer, ouvrirPlace, releve, type Serveur, trajet, vue } from "./serveur.ts";
 
 const MOI = "albatros", LUI = "goeland";
@@ -106,10 +106,44 @@ test("présence qui change pendant un coup : rien n'avance trop tôt, rien ne se
   expect(annonces).toHaveLength(1);
 });
 
+// --- Fin ---
+
 const balises = (n: number): [number, number][] => [[0, 0], ...([[3, 0], [1, 2], [-1, 3]] as [number, number][]).slice(0, n)];
 const finie = (gagnants: number[], a: [balises: number, elan: number], b: [balises: number, elan: number], pointsDeB = 40): Vue => vue(17, [
   joueur(MOI, 40, { balises: balises(a[0]), energie: a[1] }), joueur(LUI, pointsDeB, { automate: true, balises: balises(b[0]), energie: b[1] }),
 ], { actif: null, fin: { gagnants, graine: "00" } });
+const FINS = [
+  { nom: "balises", vue: finie([1], [1, 4], [3, 0]), fr: "Égalité à 40 points : le nombre de balises départage, 3 contre 1.", en: "Tied at 40 points: the number of beacons decides, 3 to 1." },
+  { nom: "élan", vue: finie([0], [2, 4], [2, 1]), fr: "Égalité à 40 points, avec autant de balises : l'élan restant départage, 4 contre 1.", en: "Tied at 40 points, with as many beacons: the momentum left decides, 4 to 1." },
+  { nom: "vraie égalité", vue: finie([0, 1], [2, 1], [2, 1]), fr: "Mêmes points, mêmes balises et même élan : rien ne les départage.", en: "Same points, same beacons and same momentum: nothing separates them." },
+  { nom: "sans égalité", vue: finie([0], [1, 0], [2, 3], 31), fr: null, en: null },
+];
+const plat = (texte: string) => texte.replace(/\u00a0/g, " ");
+
+for (const langue of ["fr", "en"] as const) for (const fin of FINS) {
+  test(`fin de partie, ${fin.nom} : la raison est écrite et dite, ici et dans la relecture (${langue})`, async ({ page }) => {
+    const s = await ouvrirPlace(page, langue, depart);
+    await observer(page);
+    s.etat(1, fin.vue, "automate", sonCoup, { relecture: "abc" });
+    await expect(page.locator(".resultat")).toBeVisible();
+    const raison = fin[langue], ecran = plat(await page.locator("main").innerText()), resultat = plat(await page.locator(".resultat").innerText());
+    const voix = (await releve(page)).annonces.map(plat);
+    if (raison) expect(ecran).toContain(raison);
+    else expect(ecran).not.toMatch(/Égalité|Tied/);
+    expect(voix.filter((a) => a.includes(resultat))).toHaveLength(1);
+    if (raison) expect(voix.at(-1)).toContain(raison);
+
+    const partie: Relecture = { id: "abc", mode: "solo", graine: "00", empreinte: "00", finie_le: 0, expire_le: 2_000_000_000, depart,
+      regles: { version: 1, tours_par_joueur: 8, energies: [3, 3], energie_max: 6, gain_conserver: 2, points_balise: 3, points_presence: 1, points_ile: 2, beneficiaire: "presents" },
+      etapes: [{ seq: 1, origine: "automate", coup: { pose: { place: 0, dir: 0, case: [1, 0] }, trajet: [] }, evenements: sonCoup, vue: fin.vue }] };
+    await page.route("**/relectures/*", (r) => r.fulfill({ json: partie }));
+    await page.goto(`${langue === "en" ? "en/" : ""}?relecture=abc`);
+    await page.getByRole("button", { name: langue === "fr" ? "Fin" : "End", exact: true }).click();
+    const revue = plat(await page.locator("main").innerText());
+    if (raison) expect(revue).toContain(raison);
+    else expect(revue).not.toMatch(/Égalité|Tied/);
+  });
+}
 
 test("relecture, 360 px : ni le plateau ni les boutons ne bougent d'un coup à l'autre, et chaque étape est dite une fois", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });

@@ -327,9 +327,13 @@ test("vue en relief : absente tant qu'elle n'est pas livrée, puis chargée à l
   await page.reload();
   await monTour(page).waitFor();
   expect(chargements).toBe(0);
+  // La page Méthode le promet : ce choix n'est gardé que si l'on utilise le bouton.
+  const choixGarde = () => page.evaluate((cle) => localStorage.getItem(cle), `${SLUG}.plateau`);
+  expect(await choixGarde()).toBeNull();
   await page.getByRole("button", { name: "Plateau en relief" }).click();
   await expect(page.locator("#faux-relief")).toHaveText("fr 0 pose");
   await expect(page.locator(".plateau2d")).toHaveCount(0);
+  expect(await choixGarde()).toBe("3d");
   await page.locator("#faux-relief").click();
   await expect(page.locator("#faux-relief")).toHaveText("fr 0 trajet 1,0");
   await page.locator("#faux-relief").dispatchEvent("dblclick");

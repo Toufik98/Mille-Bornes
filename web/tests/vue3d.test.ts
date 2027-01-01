@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Evenement, Vue } from "../src/contrat.ts";
 import { designe } from "../src/vue3d/choix.ts";
+import { rangerGains } from "../src/vue3d/etiquettes.ts";
 import { CASES, centre, type Point } from "../src/vue3d/geometrie.ts";
 import { type Instant, raconter, repos } from "../src/vue3d/recit.ts";
 
@@ -44,4 +45,17 @@ test("un rayon vertical désigne la case qu'il touche, et rien hors du plateau",
     for (const [dx, dz] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.9], [0, -0.9]]) assert.deepEqual(designe([x + dx!, 20, z + dz!], bas, iles), c);
   }
   assert.equal(designe([8, 20, 0], bas, iles), null);
+});
+
+test("gains : jamais l'un sur l'autre, jamais coupés au bord", () => {
+  const demi = 90;
+  // Quatre gains sur la même île, à chaque coin et au bord d'un plateau de 360 × 340, avec un texte normal puis deux fois plus grand.
+  for (const h of [21, 42]) for (const [x, y] of [[0, 0], [360, 0], [180, 5], [350, 170], [0, 340], [360, 340]] as const) {
+    const places = rangerGains(Array.from({ length: 4 }, () => ({ x, y, demi })), 360, 340, h);
+    places.forEach((a, i) => {
+      assert.ok(a.x - demi >= 0 && a.x + demi <= 360 && a.y - h / 2 >= 0 && a.y + h / 2 <= 340);
+      for (const b of places.slice(i + 1)) assert.ok(Math.abs(a.y - b.y) >= h || Math.abs(a.x - b.x) >= 2 * demi);
+    });
+  }
+  assert.deepEqual(rangerGains([{ x: 180, y: 100, demi }], 360, 340, 21), [{ x: 180, y: 100, demi }]);
 });

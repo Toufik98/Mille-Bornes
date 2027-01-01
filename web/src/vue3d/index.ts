@@ -1,11 +1,12 @@
 /** Plateau en relief : chargé à la demande, il dessine seulement quand quelque chose change. */
 import type { Case, Evenement } from "../contrat.ts";
 import { ecrire, el, remplir } from "../dom.ts";
-import type { FabriquePlateau, Preparation } from "../plateau.ts";
-import type { Situation } from "../vue.ts";
+import type { FabriquePlateau, Preparation, Reperes } from "../plateau.ts";
+import { lettresDesIles, type Situation } from "../vue.ts";
 import { designe } from "./choix.ts";
 import { SOMBRE } from "./formes.ts";
-import { CASES, centre, dessusDe, type Point } from "./geometrie.ts";
+import { rangerGains } from "./etiquettes.ts";
+import { CASES, centre, dessusDe, estIle, estPort, lieuLettre, type Point } from "./geometrie.ts";
 import { type Instant, raconter, type Recit, repos } from "./recit.ts";
 import { creerScene, type Peindre } from "./scene.ts";
 import { TEXTES_3D } from "./textes.ts";
@@ -16,6 +17,17 @@ const DENSITE_MAX = 2;
 const TOUCHER_PX = 9, TOUCHER_MS = 600;
 /** Un coût affiché désigne sa case, même si un relief passe devant elle. */
 const ETIQUETTE_PX = 14;
+
+/** Chaque sorte d'étiquette a sa forme : lettre carrée et claire, coordonnées petites, coût rond, gain allongé. */
+const COMMUN = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", font: "700 .875rem/1.5 system-ui, sans-serif" };
+const SOMBRES = { ...COMMUN, padding: "0 .4em", borderRadius: "1em", color: "#fff", background: SOMBRE };
+const STYLES = {
+  lettre: { ...COMMUN, fontSize: ".8125rem", lineHeight: "1.15", minWidth: "1.25em", textAlign: "center", borderRadius: ".2em", color: SOMBRE, background: "#f4f7f8", boxShadow: `0 0 0 1.5px ${SOMBRE}` },
+  coordonnees: { ...SOMBRES, fontSize: ".6875rem", fontWeight: "400", padding: "0 .3em" },
+  cout: SOMBRES,
+  gain: SOMBRES,
+};
+interface Note { sorte: keyof typeof STYLES; texte: string; case: Case; ou: Point; bas: number }
 
 export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
   const t = TEXTES_3D[langue];
@@ -40,9 +52,9 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
   }
   const calme = matchMedia("(prefers-reduced-motion: reduce)");
   let detruit = false, attendue = 0, dessus = matchMedia("(pointer: coarse)").matches, bougee = false;
-  let situation: Situation | null = null, derniere: Case | null = null, preparation: Preparation | null = null, peindre: Peindre | null = null;
+  let situation: Situation | null = null, derniere: Case | null = null, preparation: Preparation | null = null, reperes: Reperes = { viser: null, coordonnees: false }, peindre: Peindre | null = null;
   let recit: (Recit & { debut: number | null }) | null = null;
-  let notes: { noeud: HTMLElement; ou: Point; rang: number; bas: number; cout: Case | null; x: number; y: number; demi: number }[] = [], notesMontrees = "";
+  let notes: (Note & { noeud: HTMLElement; x: number; y: number; demi: number; haut: number })[] = [], notesMontrees = "";
 
   function demander(): void {
     if (rendu && !detruit) attendue ||= requestAnimationFrame(image);
@@ -58,36 +70,38 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
     rendu.image();
     const [bx, bz] = rendu.versLeBas();
     for (const note of notes) {
-      const { noeud, ou, rang, bas, demi } = note;
-      const [px, py] = rendu.projeter([ou[0] + bx * bas, ou[1], ou[2] + bz * bas]);
-      // Une annonce près du bord reste entière ; un coût, lui, ne quitte pas sa case.
-      const x = note.cout ? px : Math.min(toile.clientWidth - demi, Math.max(demi, px)), y = note.cout ? py : Math.max(12, py + rang * 24);
-      Object.assign(note, { x, y });
-      noeud.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      const { sorte, ou, bas, haut } = note, [x, y] = rendu.projeter([ou[0] + bx * bas, ou[1], ou[2] + bz * bas]);
+      // Un gain se place au-dessus de l'équipage qui l'obtient.
+      Object.assign(note, { x, y: sorte === "gain" ? y - haut : y });
     }
+    const gains = notes.filter((n) => n.sorte === "gain");
+    rangerGains(gains, toile.clientWidth, toile.clientHeight, gains[0]?.haut ?? 0).forEach((boite, i) => Object.assign(gains[i]!, boite));
+    for (const { noeud, x, y } of notes) noeud.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
   }
 
   function composer(instant: Instant): void {
     const { vue, noms } = situation!;
-    peindre!(instant, situation!, preparation);
-    // Le coût se place en bas de la case : la flèche du vent reste visible.
-    const textes = [
-      ...(preparation?.etape === "trajet" ? preparation.possibles.map((p) => ({ c: p.case, texte: String(p.cout), rang: 0, bas: 0.45, cout: p.case })) : []),
-      ...instant.annonces.map((a, i) => ({ c: a.case, texte: t[a.sorte](noms[a.siege]!, a.valeur), rang: i - 1, bas: 0, cout: null })),
+    peindre!(instant, situation!, preparation, reperes.viser);
+    const sur = (c: Case): Point => { const [x, z] = centre(c); return [x, dessusDe(c, vue.iles), z]; };
+    const voulues: Note[] = [
+      ...lettresDesIles(vue.iles).map((texte, i): Note => ({ sorte: "lettre", texte, case: vue.iles[i]!, ou: lieuLettre(vue.iles[i]!), bas: 0 })),
+      ...(reperes.coordonnees ? CASES.filter((c) => !estIle(c, vue.iles) && !estPort(c)) : [])
+        .map((c): Note => ({ sorte: "coordonnees", texte: c.join(", "), case: c, ou: sur(c), bas: -0.55 })),
+      // Le coût se place en bas de la case : la flèche du vent reste visible.
+      ...(preparation?.etape === "trajet" ? preparation.possibles.map((p): Note => ({ sorte: "cout", texte: String(p.cout), case: p.case, ou: sur(p.case), bas: 0.45 })) : []),
+      ...instant.annonces.map((a): Note => ({ sorte: "gain", texte: t[a.sorte](noms[a.siege]!, a.valeur), case: a.case, ou: sur(a.case), bas: 0 })),
     ];
-    const cle = JSON.stringify(textes);
+    const cle = JSON.stringify(voulues);
     if (cle === notesMontrees) return;
     notesMontrees = cle;
-    notes = textes.map(({ c, texte, rang, bas, cout }) => {
-      const noeud = el("span", {}, texte), [x, z] = centre(c);
-      Object.assign(noeud.style, {
-        position: "absolute", left: "0", top: "0", padding: "0 .4em", borderRadius: "1em", whiteSpace: "nowrap",
-        font: "700 .875rem/1.5 system-ui, sans-serif", color: "#fff", background: SOMBRE,
-      });
-      return { noeud, ou: [x, dessusDe(c, vue.iles), z], rang, bas, cout, x: 0, y: 0, demi: 0 };
+    notes = voulues.map((n) => {
+      const noeud = el("span", {}, n.texte);
+      Object.assign(noeud.style, STYLES[n.sorte]);
+      return { ...n, noeud, x: 0, y: 0, demi: 0, haut: 0 };
     });
     remplir(etiquettes, ...notes.map((n) => n.noeud));
-    for (const n of notes) n.demi = n.noeud.offsetWidth / 2;
+    // Mesurées une fois écrites : leur taille suit celle du texte choisie par la personne.
+    for (const n of notes) Object.assign(n, { demi: n.noeud.offsetWidth / 2, haut: n.noeud.offsetHeight });
   }
 
   /** Un seul bouton : il rend d'abord le point de vue de départ, puis change de vue. */
@@ -120,8 +134,8 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
   const viser = (e: MouseEvent): Case | null => {
     const boite = toile.getBoundingClientRect(), x = e.clientX - boite.left, y = e.clientY - boite.top;
     const loin = (n: { x: number; y: number }) => Math.hypot(n.x - x, n.y - y);
-    const note = notes.filter((n) => n.cout && loin(n) <= ETIQUETTE_PX).sort((a, b) => loin(a) - loin(b))[0];
-    if (note) return note.cout;
+    const note = notes.filter((n) => n.sorte === "cout" && loin(n) <= ETIQUETTE_PX).sort((a, b) => loin(a) - loin(b))[0];
+    if (note) return note.case;
     const { origine, sens } = rendu!.rayon(x, y);
     return designe(origine, sens, situation!.vue.iles);
   };
@@ -159,7 +173,7 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
   }
 
   return {
-    montrer(nouvelle, coup) {
+    montrer(nouvelle, coup, ajouts) {
       if (!rendu || detruit) return;
       // Les îles ne changent pas pendant une partie.
       peindre ??= creerScene(rendu, nouvelle.vue.iles);
@@ -167,6 +181,7 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
       if (situation?.seq !== nouvelle.seq) recit = derniere = null;
       situation = nouvelle;
       preparation = coup;
+      reperes = ajouts;
       if (!recit) composer(repos(nouvelle.vue, derniere));
       demander();
     },

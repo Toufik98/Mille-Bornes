@@ -1,7 +1,15 @@
-/** Ce que toute vue du plateau doit savoir faire : texte aujourd'hui, 2D puis 3D ensuite. */
-import type { Case, Coup, Evenement, Pose, Regles, Vue } from "./contrat.ts";
+/** Ce que toute vue du plateau doit savoir faire, et le nom des îles, commun à toutes. */
+import { type Case, type Coup, type Evenement, memeCase, type Pose, type Regles, type Vue } from "./contrat.ts";
 import type { ReponseApercu } from "./liaison.ts";
 import type { Textes } from "./textes.ts";
+
+/** Lettre de chaque île, dans l'ordre de `iles` : A est la plus haute, puis de gauche à droite et de haut en bas. Le Port n'en a pas. */
+export function lettresDesIles(iles: Case[]): string[] {
+  const ordre = [...iles].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return iles.map((ile) => String.fromCharCode(65 + ordre.indexOf(ile)));
+}
+/** Lettre de l'île posée sur cette case, ou null si ce n'est pas une île. */
+export const lettreDe = (iles: Case[], c: Case): string | null => lettresDesIles(iles)[iles.findIndex((ile) => memeCase(ile, c))] ?? null;
 
 export interface Situation {
   seq: number;

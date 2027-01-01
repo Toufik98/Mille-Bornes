@@ -43,7 +43,7 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
     montrerPlateau();
   };
   function montrerPlateau(): void {
-    if (montree) plateau.montrer(montree, composeur.preparation);
+    if (montree) plateau.montrer(montree, composeur.preparation, { viser: null, coordonnees: false });
   }
 
   async function basculer(vers: boolean): Promise<void> {

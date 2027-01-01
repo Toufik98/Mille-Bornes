@@ -165,3 +165,17 @@ export function socle(): Forme {
   pile.colonne(polygone(20, 0.68), [0, 0], 0.02, 0.03, TEINTE, TEINTE);
   return pile;
 }
+/** Case à viser : six pointes tournées vers le centre, aux sommets, là où il n'y a ni balise ni lettre. */
+export function cible(): Forme {
+  const pile = new Pile();
+  for (let i = 0; i < 6; i++) {
+    const a = angle(i + 0.5);
+    const pointe = (dehors: number, dedans: number, large: number, y: number, couleur: string) => {
+      const en = (r: number, l: number): Point => [r * Math.cos(a) - l * Math.sin(a), y, r * Math.sin(a) + l * Math.cos(a)];
+      pile.tri(en(dehors, large), en(dehors, -large), en(dedans, 0), couleur);
+    };
+    pointe(1.16, 0.5, 0.32, 0, SOMBRE);
+    pointe(1.09, 0.64, 0.2, 0.02, TEINTE);
+  }
+  return pile;
+}

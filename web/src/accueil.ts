@@ -10,7 +10,7 @@ export const nettoyerCode = (saisi: string): string => saisi.toUpperCase().repla
 
 export function ouvrirAccueil(racine: HTMLElement, page: Page): Ecran {
   const { t } = page;
-  document.title = "Rafalune";
+  document.title = t.titre;
   const alerte = el("p", { role: "alert", class: "alerte" });
   const equipage = choixEquipage(page);
   const niveau = el("select", { id: "niveau" }, el("option", { value: "facile" }, t.facile), el("option", { value: "normal", selected: true }, t.normal));
@@ -50,7 +50,7 @@ export function ouvrirAccueil(racine: HTMLElement, page: Page): Ecran {
 /** Salon ouvert par un lien ou un code, où ce navigateur n'a pas encore de place. */
 export function ouvrirEntree(racine: HTMLElement, page: Page, code: string, entrer: () => void): Ecran {
   const { t } = page;
-  document.title = `${t.salon} ${code} · Rafalune`;
+  document.title = `${t.salon} ${code} · ${t.titre}`;
   const alerte = el("p", { role: "alert", class: "alerte" });
   const equipage = choixEquipage(page);
   const titre = el("h1", { tabindex: -1 }, `${t.salon} ${code}`);

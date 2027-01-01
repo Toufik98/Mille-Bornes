@@ -127,7 +127,7 @@ répondent `partie_illisible`.
 | Garde | salon non lancé 30 min, partie abandonnée 24 h, partie finie 30 jours |
 
 L'adresse du visiteur est la dernière valeur de `X-Forwarded-For`, lue seulement si la connexion vient d'un réseau
-interne (Caddy). Elle sert à calculer une clé gardée en mémoire et n'est jamais écrite.
+interne (Caddy). Elle sert à calculer une clé gardée en mémoire ; l'API ne l'écrit jamais.
 
 ## Données et restauration
 

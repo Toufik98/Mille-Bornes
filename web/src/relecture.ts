@@ -14,7 +14,7 @@ export function ouvrirRelecture(racine: HTMLElement, page: Page, id: string, cre
   const titre = el("h1", { tabindex: -1 }, t.relecture);
   const etat = el("p", { role: "status" }, t.chargement);
   const corps = el("div");
-  document.title = `${t.relecture} · Rafalune`;
+  document.title = `${t.relecture} · ${t.titre}`;
   remplir(racine, titre, etat, corps, el("p", {}, el("a", { href: page.adresse(""), onclick: suivre(page, "") }, t.accueil)));
 
   function montrer(partie: Relecture): void {

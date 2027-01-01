@@ -1,10 +1,12 @@
 /** Tous les textes de la page. Aucun nombre des règles ici : ils sont lus dans la partie. */
 import type { Case, Dir, Evenement, Langue, Origine, Tuile } from "./contrat.ts";
 
-const compter = (n: number, un: string, plusieurs: string) => `${n} ${Math.abs(n) < 2 ? un : plusieurs}`;
+/** Nom du jeu, écrit ici seulement : titres, clés de stockage et chemin public en viennent. */
+export const NOM = "Rafalune";
+export const SLUG = NOM.toLowerCase();
 
 const fr = {
-  titre: "Rafalune",
+  titre: NOM,
   accroche: "Posez des vents, reliez les îles. Un jeu de plateau au tour par tour, seul ou de 2 à 4.",
   chargement: "Chargement…",
   accueil: "Accueil",
@@ -42,7 +44,7 @@ const fr = {
   reste: (s: number) => `Temps restant : ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`,
   bientot: "Il ne reste que quelques secondes.",
   scores: "Scores",
-  colonnes: ["Équipage", "Points", "Balises", "Liaisons", "Énergie", "Case"],
+  colonnes: ["Équipage", "Points", "Balises", "Liaisons", "Élan", "Case"],
   remplace: "L'automate joue à votre place.",
   reprendre: "Reprendre ma place",
   journal: "Derniers coups",
@@ -83,23 +85,23 @@ const fr = {
   sens: "Direction du vent",
   casePose: "Case où la poser",
   trajet: "2. Trajet",
-  depart: (ou: string) => `Vous êtes ici : ${ou}.`,
+  depart: (ou: string) => `Votre équipage est ici : ${ou}.`,
   chemin: (cases: string[]) => `Trajet : ${cases.join(" → ")}.`,
   bilan: (cout: number, reste: number, total: number) =>
-    `Coût ${cout}, il vous restera ${compter(reste, "énergie", "énergies")}. Score en s'arrêtant là : ${total}.`,
+    `Coût ${cout}, élan restant : ${reste}. Score en s'arrêtant là : ${total}.`,
   avancer: (ou: string, cout: number) => `Avancer en ${ou}, coût ${cout}`,
   allerA: (ou: string, cout: number) => `Aller à ${ou}, coût ${cout}`,
   sansIssue: "Aucune autre case à portée.",
   reculer: "Reculer d'un pas",
-  conserver: (gain: number) => `Poser sans bouger : jusqu'à ${gain} énergies de plus`,
+  conserver: (gain: number) => `Poser sans bouger : élan +${gain} au plus`,
   engager: "Poser et partir",
-  tuiles: { brise: "Brise", fourche: "Fourche", tourbillon: "Tourbillon" } satisfies Record<Tuile, string>,
+  tuiles: { brise: "Courant", fourche: "Fourche", tourbillon: "Tourbillon" } satisfies Record<Tuile, string>,
   sensNoms: ["est", "sud-est", "sud-ouest", "ouest", "nord-ouest", "nord-est"],
   vers: (sens: string) => `vers ${/^[eo]/.test(sens) ? "l'" : "le "}${sens}`,
   origines: { joueur: "", defaut: " (absence, coup par défaut)", automate: " (automate)" } satisfies Record<Origine, string>,
   phrases: {
     pose: (nom: string, tuile: string, ou: string) => `${nom} pose : ${tuile} en ${ou}`,
-    conserve: (gain: number) => `reste sur place, +${compter(gain, "énergie", "énergies")}`,
+    conserve: (gain: number) => `reste sur place, élan +${gain}`,
     va: (ou: string) => `va en ${ou}`,
     balise: (nom: string, points: number, ou: string) => `${nom} +${points} en ${ou}`,
     liaison: (a: string, b: string) => `relie ${a} et ${b}`,
@@ -107,9 +109,9 @@ const fr = {
   guide: {
     passer: "Passer l'explication",
     etapes: {
-      0: "Posez la Brise en (1, 0), vers l'est. Allez ensuite jusqu'à l'île (3, 0) : vous y laissez une balise et vous la reliez au Port.",
-      2: "Posez la Brise en (2, 1), vers le sud-ouest, puis rejoignez l'île (1, 2). Trois îles reliées comptent plus que des îles isolées.",
-      4: "L'autre équipage a rejoint une de vos îles : cela vous rapporte aussi. Vous n'avez plus d'énergie : posez une tuile sans bouger pour en reprendre.",
+      0: "Posez le Courant en (1, 0), vers l'est. Allez ensuite jusqu'à l'île (3, 0) : vous y laissez une balise et vous la reliez au Port.",
+      2: "Posez le Courant en (2, 1), vers le sud-ouest, puis rejoignez l'île (1, 2). Trois îles reliées comptent plus que des îles isolées.",
+      4: "L'autre équipage a rejoint une de vos îles : cela vous rapporte aussi. Vous n'avez plus d'élan : posez une tuile sans bouger pour en reprendre.",
     } as Record<number, string>,
   },
   motifs: {
@@ -118,7 +120,7 @@ const fr = {
     non_voisine: "Le trajet doit passer d'une case à sa voisine.",
     deja_passee: "Le trajet ne peut pas repasser par une case.",
     sens_interdit: "Le vent interdit ce passage.",
-    energie: "Il n'y a pas assez d'énergie pour ce trajet.",
+    energie: "Il n'y a pas assez d'élan pour ce trajet.",
     dir_invalide: "Cette direction n'existe pas pour cette tuile.",
     mal_forme: "La page a envoyé un coup que le serveur ne comprend pas. Rechargez-la.",
   } as Record<string, string>,
@@ -144,7 +146,7 @@ const fr = {
 };
 
 const en: typeof fr = {
-  titre: "Rafalune",
+  titre: NOM,
   accroche: "Place winds, link islands. A turn-based board game, alone or with 2 to 4 players.",
   chargement: "Loading…",
   accueil: "Home",
@@ -182,7 +184,7 @@ const en: typeof fr = {
   reste: (s) => `Time left: ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`,
   bientot: "Only a few seconds left.",
   scores: "Scores",
-  colonnes: ["Crew", "Points", "Beacons", "Links", "Energy", "Space"],
+  colonnes: ["Crew", "Points", "Beacons", "Links", "Momentum", "Space"],
   remplace: "The computer is playing for you.",
   reprendre: "Take my seat back",
   journal: "Latest moves",
@@ -223,22 +225,22 @@ const en: typeof fr = {
   sens: "Wind direction",
   casePose: "Where to place it",
   trajet: "2. Route",
-  depart: (ou) => `You are here: ${ou}.`,
+  depart: (ou) => `Your crew is here: ${ou}.`,
   chemin: (cases) => `Route: ${cases.join(" → ")}.`,
-  bilan: (cout, reste, total) => `Cost ${cout}, leaving you ${reste} energy. Score if you stop there: ${total}.`,
+  bilan: (cout, reste, total) => `Cost ${cout}, momentum left: ${reste}. Score if you stop there: ${total}.`,
   avancer: (ou, cout) => `Move to ${ou}, cost ${cout}`,
   allerA: (ou, cout) => `Go to ${ou}, cost ${cout}`,
   sansIssue: "No other space within reach.",
   reculer: "Undo last step",
-  conserver: (gain) => `Place without moving: up to ${gain} more energy`,
+  conserver: (gain) => `Place without moving: momentum +${gain} at most`,
   engager: "Place and go",
-  tuiles: { brise: "Breeze", fourche: "Fork", tourbillon: "Whirlwind" },
+  tuiles: { brise: "Current", fourche: "Fork", tourbillon: "Whirlwind" },
   sensNoms: ["east", "south-east", "south-west", "west", "north-west", "north-east"],
   vers: (sens) => `towards ${sens}`,
   origines: { joueur: "", defaut: " (away, default move)", automate: " (computer)" },
   phrases: {
     pose: (nom, tuile, ou) => `${nom} places: ${tuile} at ${ou}`,
-    conserve: (gain) => `stays, +${gain} energy`,
+    conserve: (gain) => `stays, momentum +${gain}`,
     va: (ou) => `goes to ${ou}`,
     balise: (nom, points, ou) => `${nom} +${points} at ${ou}`,
     liaison: (a, b) => `links ${a} and ${b}`,
@@ -246,9 +248,9 @@ const en: typeof fr = {
   guide: {
     passer: "Skip the explanation",
     etapes: {
-      0: "Place the Breeze at (1, 0), towards east. Then go to the island at (3, 0): you leave a beacon there and link it to the Harbour.",
-      2: "Place the Breeze at (2, 1), towards south-west, then reach the island at (1, 2). Three linked islands are worth more than separate ones.",
-      4: "The other crew reached one of your islands: that earns you something too. You have no energy left: place a tile without moving to get some back.",
+      0: "Place the Current at (1, 0), towards east. Then go to the island at (3, 0): you leave a beacon there and link it to the Harbour.",
+      2: "Place the Current at (2, 1), towards south-west, then reach the island at (1, 2). Three linked islands are worth more than separate ones.",
+      4: "The other crew reached one of your islands: that earns you something too. You have no momentum left: place a tile without moving to get some back.",
     },
   },
   motifs: {
@@ -257,7 +259,7 @@ const en: typeof fr = {
     non_voisine: "A route goes from one space to the next.",
     deja_passee: "A route cannot use the same space twice.",
     sens_interdit: "The wind blocks that way.",
-    energie: "Not enough energy for this route.",
+    energie: "Not enough momentum for this route.",
     dir_invalide: "This tile cannot face that way.",
     mal_forme: "The page sent a move the server does not understand. Reload it.",
   },

@@ -23,7 +23,7 @@ const EVENEMENTS: Evenement[] = [
 export function montrerExemple(conteneur: HTMLElement, langue: Langue): Plateau {
   const plateau = creerPlateau2d(conteneur, langue, { toucher() {}, abandonner() {} });
   plateau.montrer({ seq: 3, vue: VUE, siege: null, noms: [], jouable: false,
-    regles: { version: 0, tours_par_joueur: 0, energies: [], energie_max: 0, gain_conserver: 0, points_balise: 0, points_presence: 0, points_ile: 0, beneficiaire: "presents" } }, null);
+    regles: { version: 0, tours_par_joueur: 0, energies: [], energie_max: 0, gain_conserver: 0, points_balise: 0, points_presence: 0, points_ile: 0, beneficiaire: "presents" } }, null, { viser: null, coordonnees: false });
   plateau.animer(EVENEMENTS);
   return plateau;
 }

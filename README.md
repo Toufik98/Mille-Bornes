@@ -2,7 +2,9 @@
 
 [English](README.en.md)
 
-Projet de jeu de plateau au tour par tour, dans le navigateur. **En développement** : rien n'est encore en ligne.
+Jeu de plateau au tour par tour, dans le navigateur, seul ou de 2 à 4 joueurs.
+
+Jouer : https://tferhat.com/projects/rafalune/
 
 ## Démarrer
 
@@ -43,7 +45,7 @@ Un code de salon inconnu n'est signalé qu'après le choix de l'équipage.
 
 ## Deux générations
 
-- **Rafalune** (`api/`, `web/`) : le jeu en développement, avec ses propres règles.
+- **Rafalune** (`api/`, `web/`) : le jeu actuel, avec ses propres règles.
 - **Mille Bornes, 2023** (`ancien/`) : une ébauche, gardée telle quelle. Ses routes répondent un message fixe et la page
   n'a qu'un bouton : le jeu n'y est pas programmé, même si [son README](ancien/README.md) l'annonce. Rafalune n'en
   reprend rien.

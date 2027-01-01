@@ -2,7 +2,9 @@
 
 [Français](README.md)
 
-A turn-based board game project for the browser. **In development**: nothing is online yet.
+A turn-based board game for the browser, alone or with 2 to 4 players.
+
+Play: https://tferhat.com/projects/rafalune/en/
 
 ## Start
 
@@ -36,7 +38,7 @@ An unknown room code is only reported after you have chosen a crew.
 
 ## Two generations
 
-- **Rafalune** (`api/`, `web/`): the game in development, with its own rules.
+- **Rafalune** (`api/`, `web/`): the current game, with its own rules.
 - **Mille Bornes, 2023** (`ancien/`): a rough draft, kept as it was. Its routes return a fixed message and the page has
   a single button: the game itself is not implemented, even though [its README](ancien/README.md) says otherwise.
   Rafalune reuses none of it.

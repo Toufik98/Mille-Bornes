@@ -74,7 +74,7 @@ test("entre avec le jeton dans un message, jamais dans l'adresse", () => {
   entrer();
   assert.deepEqual(sockets[0]!.envoyes, [{ v: 1, type: "entrer", jeton: JETON }]);
   assert.deepEqual(etats.map((e) => e.sorte), ["ouverture", "ouverte"]);
-  assert.equal(adresseDeLaPartie("K7M2QX", "https://x.test/projects/rafalune/"), "wss://x.test/projects/rafalune/api/v1/salons/K7M2QX/ws");
+  assert.equal(adresseDeLaPartie("K7M2QX", "https://x.test/projects/jeu/"), "wss://x.test/projects/jeu/api/v1/salons/K7M2QX/ws");
   assert.equal(adresseDeLaPartie("a/b", "http://x.test:81/p/"), "ws://x.test:81/p/api/v1/salons/a%2Fb/ws");
 });
 

@@ -1,4 +1,5 @@
 /** Ce que le navigateur garde : le jeton, les salons où l'on a une place, les coups non confirmés. */
+import { SLUG } from "./textes.ts";
 
 export interface Memoire {
   lire(cle: string): string | null;
@@ -6,7 +7,7 @@ export interface Memoire {
   effacer(cle: string): void;
 }
 
-const PREFIXE = "rafalune.";
+const PREFIXE = `${SLUG}.`;
 const SALONS_GARDES = 20;
 
 /** localStorage, ou à défaut (navigation privée stricte, quota) la mémoire de la page. */

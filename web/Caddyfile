@@ -17,13 +17,19 @@
 		header Content-Type application/json
 		respond `{"status":"ok","version":"{$APP_VERSION:dev}","data":null}`
 	}
-	# Un lien profond sert la page ; un fichier absent reste une erreur 404.
-	@page not path *.*
-	handle @page {
-		try_files {path} {path}/index.html /index.html
+	# Les seules adresses sont les pages construites et leurs fichiers ; salon et relecture sont des paramètres.
+	handle {
+		try_files {path} {path}/index.html
 		file_server
 	}
-	handle {
-		file_server
+
+	handle_errors 404 {
+		@anglais path /en /en/*
+		rewrite @anglais /en/404.html
+		@autre not path /en /en/*
+		rewrite @autre /404.html
+		file_server {
+			status 404
+		}
 	}
 }

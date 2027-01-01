@@ -16,7 +16,14 @@ address=$(docker compose port proxy 8080)
 get() { curl -fsS --retry 5 --retry-connrefused --retry-delay 1 "http://${address}/projects/rafalune$1"; }
 
 get / | grep -q '<base href="/projects/rafalune/">'
-get /un/lien/profond | grep -q '<base href="/projects/rafalune/">'
+# Salon et relecture sont des paramètres ; toute autre adresse est une vraie erreur 404, avec un lien vers l'accueil.
+for page in '/?salon=ABCDEF' '/?relecture=abc' '/en/?salon=ABCDEF' '/en/?relecture=abc'; do
+  get "$page" | grep -q 'src="app/main.js"'
+done
+for page in '/un/lien/profond ./' '/en/a/deep/link en/'; do
+  reponse=$(curl -sS -w '%{http_code}' "http://${address}/projects/rafalune${page% *}")
+  [[ $reponse == *404 && $reponse == *"class=\"bouton\" href=\"${page#* }\""* ]] || { echo "${page% *} : 404 avec un lien attendu" >&2; exit 1; }
+done
 get /health | grep -q "\"version\":\"$TAG\""
 if get /absent.js 2>/dev/null; then echo "Un fichier absent doit répondre 404" >&2; exit 1; fi
 get /api/openapi.json | grep -q '"openapi"'

@@ -1,7 +1,7 @@
 /** Écrit les pages dans dist/, à côté des modules compilés par tsc. */
 import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { guide, jeu, methode } from "./pages.ts";
+import { absente, guide, jeu, methode } from "./pages.ts";
 
 const dist = join(import.meta.dirname, "dist");
 cpSync(join(import.meta.dirname, "public"), dist, { recursive: true });
@@ -20,3 +20,5 @@ ecrire("guide/index.html", guide("fr"));
 ecrire("en/guide/index.html", guide("en"));
 ecrire("methode/index.html", methode("fr"));
 ecrire("en/method/index.html", methode("en"));
+ecrire("404.html", absente("fr"));
+ecrire("en/404.html", absente("en"));

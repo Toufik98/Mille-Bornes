@@ -139,15 +139,10 @@ Tout est dans `/data/rafalune.sqlite3` (volume `parties`), créé au démarrage.
 [documentation de SQLite](https://www.sqlite.org/pragma.html#pragma_synchronous) donne comme durable après une coupure
 de courant.
 
-Pour restaurer, le serveur doit être arrêté :
-
-1. `docker compose stop rafalune-api` ;
-2. dans le volume, mettre de côté `rafalune.sqlite3`, `rafalune.sqlite3-wal` et `rafalune.sqlite3-shm` : un ancien `-wal`
-   à côté d'une copie restaurée l'abîmerait ;
-3. y placer la copie sous le nom `rafalune.sqlite3`, propriétaire 10001 ;
-4. vérifier : `PRAGMA integrity_check` répond `ok` ;
-5. `docker compose up -d --wait rafalune-api`, puis ouvrir une relecture : le serveur rejoue la partie et compare
-   l'empreinte finale à celle du journal.
+Pour restaurer, suivre la section « Restaurer » du README de `nginx-infra`, avec l'application `rafalune`, le volume
+`rafalune_parties` et l'archive `backups/parties-<date>.tar.gz`. Ne rien ranger d'autre dans ce volume : la sauvegarde
+de nuit prend toutes les bases qu'elle y trouve. Vérifier ensuite en ouvrant une relecture : le serveur rejoue la partie
+et compare l'empreinte finale à celle du journal.
 
 Les coups joués après la copie sont perdus ; les parties reprennent à l'état copié.
-`test_restauration_d_une_sauvegarde` joue cette procédure, hors Docker.
+`test_restauration_d_une_sauvegarde` essaie cette reprise sur une copie de la base, sans Docker ni archive.

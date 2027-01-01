@@ -27,6 +27,22 @@ done
 get /health | grep -q "\"version\":\"$TAG\""
 if get /absent.js 2>/dev/null; then echo "Un fichier absent doit répondre 404" >&2; exit 1; fi
 get /api/openapi.json | grep -q '"openapi"'
+# Les durées de garde écrites dans la page Méthode sont celles que le serveur applique.
+docker compose exec -T rafalune-api python - <<'PYTHON'
+from urllib.request import urlopen
+
+from app.limites import Limites
+
+l = Limites()
+attente, abandon, finie = l.attente_s / 60, l.abandon_s / 3600, l.finie_s / 86_400
+for page, phrases in {
+    "methode/": [f"après {attente:g} minutes sans personne", f"après {abandon:g} heures sans personne", f"gardée {finie:g} jours"],
+    "en/method/": [f"after {attente:g} minutes with nobody", f"after {abandon:g} hours with nobody", f"kept for {finie:g} days"],
+}.items():
+    texte = urlopen(f"http://proxy:8080/projects/rafalune/{page}").read().decode()
+    for phrase in phrases:
+        assert phrase in texte, f"{page} devrait dire : {phrase}"
+PYTHON
 # À travers le proxy, au chemin public : une partie solo survit à l'arrêt brutal du serveur.
 jouer() {
   docker compose exec -T rafalune-api python - "$@" <<'PYTHON'

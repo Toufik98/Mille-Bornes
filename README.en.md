@@ -1,4 +1,4 @@
-# Skerra
+# Rafalune
 
 [Français](README.md)
 
@@ -13,7 +13,7 @@ cp .env.example .env
 docker compose up -d --build --wait
 ```
 
-Open http://localhost:8080/projects/skerra/. Stop with `docker compose down`; add `--volumes` to delete the games too.
+Open http://localhost:8080/projects/rafalune/. Stop with `docker compose down`; add `--volumes` to delete the games too.
 If something fails: `docker compose ps`, then `docker compose logs`.
 
 ## Test
@@ -25,14 +25,14 @@ everything.
 
 ## Architecture
 
-See the diagram in [README.md](README.md). `/projects/skerra/health` reports status and version,
-`/projects/skerra/api/openapi.json` describes the API;
+See the diagram in [README.md](README.md). `/projects/rafalune/health` reports status and version,
+`/projects/rafalune/api/openapi.json` describes the API;
 [docs/api.md](docs/api.md) (in French) covers the game itself. The page (`web/src/`) is TypeScript without a framework;
 every board view follows the interface in `web/src/vue.ts`.
 
 ## Two generations
 
-- **Skerra** (`api/`, `web/`): the game in development, with its own rules.
+- **Rafalune** (`api/`, `web/`): the game in development, with its own rules.
 - **Mille Bornes, 2023** (`ancien/`): a rough draft, kept as it was. Its routes return a fixed message and the page has
   a single button: the game itself is not implemented, even though [its README](ancien/README.md) says otherwise.
-  Skerra reuses none of it.
+  Rafalune reuses none of it.

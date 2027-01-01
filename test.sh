@@ -3,7 +3,7 @@
 # Projet Compose séparé et port libre : l'instance locale et ses données ne bougent pas.
 set -euo pipefail
 cd "$(dirname "$0")"
-export TAG=${TAG:-dev} COMPOSE_PROJECT_NAME=skerra-test PORT=0
+export TAG=${TAG:-dev} COMPOSE_PROJECT_NAME=rafalune-test PORT=0
 # Les images livrées restent, pour scan.sh et la publication : « --rmi local » les retirerait aussi.
 nettoyer() {
   docker compose --profile jobs --profile test down --volumes
@@ -13,16 +13,16 @@ trap nettoyer EXIT
 docker compose --profile test build
 docker compose up -d --wait
 address=$(docker compose port proxy 8080)
-get() { curl -fsS --retry 5 --retry-connrefused --retry-delay 1 "http://${address}/projects/skerra$1"; }
+get() { curl -fsS --retry 5 --retry-connrefused --retry-delay 1 "http://${address}/projects/rafalune$1"; }
 
-get / | grep -q '<base href="/projects/skerra/">'
-get /un/lien/profond | grep -q '<base href="/projects/skerra/">'
+get / | grep -q '<base href="/projects/rafalune/">'
+get /un/lien/profond | grep -q '<base href="/projects/rafalune/">'
 get /health | grep -q "\"version\":\"$TAG\""
 if get /absent.js 2>/dev/null; then echo "Un fichier absent doit répondre 404" >&2; exit 1; fi
 get /api/openapi.json | grep -q '"openapi"'
 # À travers le proxy, au chemin public : une partie solo survit à l'arrêt brutal du serveur.
 jouer() {
-  docker compose exec -T skerra-api python - "$@" <<'PYTHON'
+  docker compose exec -T rafalune-api python - "$@" <<'PYTHON'
 import json
 import sys
 import urllib.request
@@ -31,7 +31,7 @@ from app.automate import choisir
 from app.moteur import Reglages
 from websockets.sync.client import connect
 
-BASE, JETON = "proxy:8080/projects/skerra/api/v1", "0123456789abcdef" * 2
+BASE, JETON = "proxy:8080/projects/rafalune/api/v1", "0123456789abcdef" * 2
 if len(sys.argv) == 1:
     demande = urllib.request.Request(
         f"http://{BASE}/salons", json.dumps({"mode": "solo", "jeton": JETON}).encode(),
@@ -56,7 +56,7 @@ with connect(f"ws://{BASE}/salons/{code}/ws", origin="http://proxy:8080") as ws:
 PYTHON
 }
 reprise=$(jouer)
-docker compose kill -s KILL skerra-api
+docker compose kill -s KILL rafalune-api
 docker compose up -d --wait
 # shellcheck disable=SC2086 # deux mots : le code du salon et le nombre de coups joués
 jouer $reprise >/dev/null
@@ -64,7 +64,7 @@ jouer $reprise >/dev/null
 # Deux navigateurs, dont une partie où l'API est tuée puis relancée.
 if [ -n "${E2E:-}" ]; then
   export ADRESSE=$address
-  export REDEMARRER="docker compose -f $PWD/docker-compose.yml kill -s KILL skerra-api && docker compose -f $PWD/docker-compose.yml up -d --no-build --wait skerra-api"
+  export REDEMARRER="docker compose -f $PWD/docker-compose.yml kill -s KILL rafalune-api && docker compose -f $PWD/docker-compose.yml up -d --no-build --wait rafalune-api"
   (cd web && npx playwright test --workers=2)
 else
   echo "NON VÉRIFIÉ ici : la page dans un navigateur (E2E=1 ./test.sh)"
@@ -72,7 +72,7 @@ fi
 
 # Adresse du visiteur derrière Caddy : un en-tête falsifié ne change pas de compte (10 salons
 # par heure), alors qu'un autre conteneur, donc une autre adresse, a encore le sien.
-docker compose exec -T skerra-api python - <<'PYTHON'
+docker compose exec -T rafalune-api python - <<'PYTHON'
 import json
 import urllib.error
 import urllib.request
@@ -80,7 +80,7 @@ import urllib.request
 statuts = []
 for i in range(11):
     demande = urllib.request.Request(
-        "http://proxy:8080/projects/skerra/api/v1/salons",
+        "http://proxy:8080/projects/rafalune/api/v1/salons",
         json.dumps({"mode": "salon", "jeton": f"{i:032x}"}).encode(),
         {"Content-Type": "application/json", "X-Forwarded-For": f"203.0.113.{i}"})
     try:
@@ -89,11 +89,11 @@ for i in range(11):
         statuts.append(erreur.code)
 assert statuts == [201] * 10 + [429], statuts
 PYTHON
-docker compose exec -T skerra-web wget -q -O - --header 'Content-Type: application/json' \
+docker compose exec -T rafalune-web wget -q -O - --header 'Content-Type: application/json' \
   --post-data '{"mode":"salon","jeton":"ffffffffffffffffffffffffffffffff"}' \
-  http://proxy:8080/projects/skerra/api/v1/salons | grep -q '"code"'
+  http://proxy:8080/projects/rafalune/api/v1/salons | grep -q '"code"'
 
 # Rien à dire en marche normale : ni adresse, ni code de salon, ni erreur.
-if docker compose logs --no-log-prefix skerra-api | grep .; then
+if docker compose logs --no-log-prefix rafalune-api | grep .; then
   echo "Le serveur a écrit dans son journal" >&2; exit 1
 fi

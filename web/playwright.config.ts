@@ -6,7 +6,7 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 1,
   reporter: "list",
   use: {
-    baseURL: `http://${process.env.ADRESSE ?? "127.0.0.1:8080"}/projects/skerra/`,
+    baseURL: `http://${process.env.ADRESSE ?? "127.0.0.1:8080"}/projects/rafalune/`,
     locale: "fr-FR",
     viewport: { width: 360, height: 740 },
     trace: "retain-on-failure",

@@ -1,4 +1,4 @@
-"""Moteur de Skerra : voir partie.py pour les règles."""
+"""Moteur de Rafalune : voir partie.py pour les règles."""
 
 from .partie import (
     CoupRefuse,

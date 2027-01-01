@@ -1,4 +1,4 @@
-"""Plateau de Skerra : géométrie, cartes, tuiles et tables précalculées.
+"""Plateau de Rafalune : géométrie, cartes, tuiles et tables précalculées.
 
 Dans tout le moteur, une case est désignée par son rang (0 à 36) dans CASES,
 trié par q puis r : comparer deux rangs revient à comparer (q, r).

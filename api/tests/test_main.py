@@ -10,4 +10,4 @@ def test_health():
 
 
 def test_openapi():
-    assert client.get("/api/openapi.json").json()["servers"] == [{"url": "/projects/skerra/"}]
+    assert client.get("/api/openapi.json").json()["servers"] == [{"url": "/projects/rafalune/"}]

@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-FICHIER = "skerra.sqlite3"
+FICHIER = "rafalune.sqlite3"
 VERSION = 1
 JOUEUR, DEFAUT, AUTOMATE = "joueur", "defaut", "automate"
 

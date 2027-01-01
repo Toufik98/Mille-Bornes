@@ -45,7 +45,7 @@ jobs:
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           # Le premier envoi vers un paquet neuf peut être refusé : un second essai.
-          for file in */Dockerfile; do image="ghcr.io/toufik98/skerra-${file%/*}:$TAG"; docker push "$image" || { sleep 20; docker push "$image"; }; done
+          for file in */Dockerfile; do image="ghcr.io/toufik98/rafalune-${file%/*}:$TAG"; docker push "$image" || { sleep 20; docker push "$image"; }; done
 
   deploy:
     needs: publish
@@ -72,4 +72,4 @@ jobs:
           { printf '%s\n' "$GHCR_TOKEN"; tar -cz docker-compose.prod.yml; } |
             ssh -i ~/.ssh/deploy -o BatchMode=yes -o ServerAliveInterval=30 deploy@207.180.242.202 "$GITHUB_SHA"
       - name: Vérifier la version en ligne
-        run: curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors https://tferhat.com/projects/skerra/health | grep -F "$GITHUB_SHA"
+        run: curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors https://tferhat.com/projects/rafalune/health | grep -F "$GITHUB_SHA"

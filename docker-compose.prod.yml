@@ -1,9 +1,9 @@
 # Production. Contrôlé par le serveur : seules les clés admises par nginx-infra passent.
 # Les noms de services et de conteneurs commencent par le slug, car edge est partagé.
 services:
-  skerra-web:
-    image: ghcr.io/toufik98/skerra-web:${TAG:?}
-    container_name: skerra-web
+  rafalune-web:
+    image: ghcr.io/toufik98/rafalune-web:${TAG:?}
+    container_name: rafalune-web
     restart: unless-stopped
     environment:
       - APP_VERSION=${TAG:?}
@@ -21,9 +21,9 @@ services:
       timeout: 3s
       retries: 6
 
-  skerra-api:
-    image: ghcr.io/toufik98/skerra-api:${TAG:?}
-    container_name: skerra-api
+  rafalune-api:
+    image: ghcr.io/toufik98/rafalune-api:${TAG:?}
+    container_name: rafalune-api
     # Un seul conteneur et un seul processus : les parties en cours sont en mémoire.
     restart: unless-stopped
     environment:

@@ -6,7 +6,7 @@ export interface Memoire {
   effacer(cle: string): void;
 }
 
-const PREFIXE = "skerra.";
+const PREFIXE = "rafalune.";
 const SALONS_GARDES = 20;
 
 /** localStorage, ou à défaut (navigation privée stricte, quota) la mémoire de la page. */

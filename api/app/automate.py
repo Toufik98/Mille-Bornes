@@ -1,4 +1,4 @@
-"""Automate de Skerra : choisit un coup à partir de la vue publique.
+"""Automate de Rafalune : choisit un coup à partir de la vue publique.
 
 Il ne reçoit jamais l'état complet : ni la graine, ni l'ordre du sac. Le tirage
 du niveau Facile lui est fourni à part (moteur.tirage_automate).

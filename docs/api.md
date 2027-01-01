@@ -1,6 +1,6 @@
-# API de Skerra
+# API de Rafalune
 
-Chemin public : `/projects/skerra/api/v1`. Le schéma HTTP complet est dans `/projects/skerra/api/openapi.json` ;
+Chemin public : `/projects/rafalune/api/v1`. Le schéma HTTP complet est dans `/projects/rafalune/api/openapi.json` ;
 ce document décrit surtout la partie, qui se joue par WebSocket. Le serveur juge tous les coups : la page affiche la
 vue reçue et ne recode aucune règle.
 
@@ -131,19 +131,19 @@ interne (Caddy). Elle sert à calculer une clé gardée en mémoire et n'est jam
 
 ## Données et restauration
 
-Tout est dans `/data/skerra.sqlite3` (volume `parties`), créé au démarrage. Un coup est écrit avant d'être diffusé, avec
+Tout est dans `/data/rafalune.sqlite3` (volume `parties`), créé au démarrage. Un coup est écrit avant d'être diffusé, avec
 `journal_mode=WAL` et `synchronous=FULL`, le réglage que la
 [documentation de SQLite](https://www.sqlite.org/pragma.html#pragma_synchronous) donne comme durable après une coupure
 de courant.
 
 Pour restaurer, le serveur doit être arrêté :
 
-1. `docker compose stop skerra-api` ;
-2. dans le volume, mettre de côté `skerra.sqlite3`, `skerra.sqlite3-wal` et `skerra.sqlite3-shm` : un ancien `-wal`
+1. `docker compose stop rafalune-api` ;
+2. dans le volume, mettre de côté `rafalune.sqlite3`, `rafalune.sqlite3-wal` et `rafalune.sqlite3-shm` : un ancien `-wal`
    à côté d'une copie restaurée l'abîmerait ;
-3. y placer la copie sous le nom `skerra.sqlite3`, propriétaire 10001 ;
+3. y placer la copie sous le nom `rafalune.sqlite3`, propriétaire 10001 ;
 4. vérifier : `PRAGMA integrity_check` répond `ok` ;
-5. `docker compose up -d --wait skerra-api`, puis ouvrir une relecture : le serveur rejoue la partie et compare
+5. `docker compose up -d --wait rafalune-api`, puis ouvrir une relecture : le serveur rejoue la partie et compare
    l'empreinte finale à celle du journal.
 
 Les coups joués après la copie sont perdus ; les parties reprennent à l'état copié.

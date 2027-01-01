@@ -1,5 +1,5 @@
 {
-  "name": "skerra-web",
+  "name": "rafalune-web",
   "private": true,
   "type": "module",
   "engines": {"node": ">=24"},

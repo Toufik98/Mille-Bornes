@@ -1,4 +1,4 @@
-"""Règles de Skerra : état d'une partie et fonctions du contrat.
+"""Règles de Rafalune : état d'une partie et fonctions du contrat.
 
 Module pur : ni horloge, ni réseau, ni hasard global, ni nombre à virgule.
 Un état n'est jamais modifié : `appliquer` en rend un nouveau.

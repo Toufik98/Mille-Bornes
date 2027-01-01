@@ -68,7 +68,7 @@ class Serveur:
         self.http.close()
 
     def base(self):
-        return sqlite3.connect(self.dossier / "skerra.sqlite3", timeout=10, isolation_level=None)
+        return sqlite3.connect(self.dossier / "rafalune.sqlite3", timeout=10, isolation_level=None)
 
     def lire(self, sql, *valeurs):
         base = self.base()

@@ -190,7 +190,7 @@ for (const [langue, chemin, texte] of [
       });
     });
     await page.route("**/relectures/*", (r) => r.fulfill({ status: 410, json: { detail: { code: "partie_illisible", message: "x" } } }));
-    await page.addInitScript(() => localStorage.setItem("skerra.salons", "ABCDEF"));
+    await page.addInitScript(() => localStorage.setItem("rafalune.salons", "ABCDEF"));
     await page.goto(`${chemin}?salon=ABCDEF`);
     await expect(page.getByText(texte)).toBeVisible();
     await page.waitForTimeout(1500);

@@ -1,15 +1,15 @@
 # Poste de travail : mêmes services qu'en production, construits ici, derrière un proxy local
 # qui sert le projet à son chemin public. Sans nom de conteneur fixe : test.sh en lance une copie.
-name: skerra
+name: rafalune
 services:
-  skerra-web:
-    extends: {file: docker-compose.prod.yml, service: skerra-web}
+  rafalune-web:
+    extends: {file: docker-compose.prod.yml, service: rafalune-web}
     container_name: !reset null
     build: ./web
     restart: 'no'
 
-  skerra-api:
-    extends: {file: docker-compose.prod.yml, service: skerra-api}
+  rafalune-api:
+    extends: {file: docker-compose.prod.yml, service: rafalune-api}
     container_name: !reset null
     build: ./api
     restart: 'no'

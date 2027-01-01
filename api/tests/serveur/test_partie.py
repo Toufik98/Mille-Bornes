@@ -279,9 +279,9 @@ def test_restauration_d_une_sauvegarde(serveur, lancer):
 
     autre = lancer()
     autre.arreter()
-    for reste in autre.dossier.glob("skerra.sqlite3*"):  # -wal et -shm compris
+    for reste in autre.dossier.glob("rafalune.sqlite3*"):  # -wal et -shm compris
         reste.unlink()
-    shutil.copy(serveur.dossier / "copie.sqlite3", autre.dossier / "skerra.sqlite3")
+    shutil.copy(serveur.dossier / "copie.sqlite3", autre.dossier / "rafalune.sqlite3")
     autre.demarrer()
     clients = entrer(autre, code, jetons)
     assert (clients[0].etat["seq"], clients[0].etat["vue"]) == (4, avant["vue"])

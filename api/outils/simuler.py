@@ -1,4 +1,4 @@
-"""Simulation d'équilibre de Skerra : joue des parties entre automates et les compte.
+"""Simulation d'équilibre de Rafalune : joue des parties entre automates et les compte.
 
     python outils/simuler.py jouer --dossier D --reglages actuel,t9 --cas places --parties 2000
     python outils/simuler.py bilan --dossier D

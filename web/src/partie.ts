@@ -85,7 +85,7 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
     vuePlateau?.detruire();
     vuePlateau = null;
     ecrire(titre, texte);
-    document.title = `${texte} · Skerra`;
+    document.title = `${texte} · Rafalune`;
     ecrire(alerte, "");
     titre.focus();
   }

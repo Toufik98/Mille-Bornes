@@ -117,8 +117,8 @@ def creer(dossier: Path, limites: Limites | None = None) -> FastAPI:
         await salons.arreter()
 
     app = FastAPI(
-        title="skerra", version=VERSION, openapi_url="/api/openapi.json", docs_url=None, redoc_url=None,
-        servers=[{"url": "/projects/skerra/"}], lifespan=vie,
+        title="rafalune", version=VERSION, openapi_url="/api/openapi.json", docs_url=None, redoc_url=None,
+        servers=[{"url": "/projects/rafalune/"}], lifespan=vie,
         description="La partie se joue par WebSocket, sur /api/v1/salons/{code}/ws : voir docs/api.md.",
     )
     app.state.salons, app.state.visiteurs, app.state.limites = salons, visiteurs, limites

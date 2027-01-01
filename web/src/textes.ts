@@ -4,7 +4,7 @@ import type { Case, Dir, Evenement, Langue, Origine, Tuile } from "./contrat.ts"
 const compter = (n: number, un: string, plusieurs: string) => `${n} ${Math.abs(n) < 2 ? un : plusieurs}`;
 
 const fr = {
-  titre: "Skerra",
+  titre: "Rafalune",
   accroche: "Posez des vents, reliez les îles. Un jeu de plateau au tour par tour, seul ou de 2 à 4.",
   chargement: "Chargement…",
   accueil: "Accueil",
@@ -144,7 +144,7 @@ const fr = {
 };
 
 const en: typeof fr = {
-  titre: "Skerra",
+  titre: "Rafalune",
   accroche: "Place winds, link islands. A turn-based board game, alone or with 2 to 4 players.",
   chargement: "Loading…",
   accueil: "Home",

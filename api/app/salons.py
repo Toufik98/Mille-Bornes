@@ -31,7 +31,7 @@ from .moteur import (
 )
 from .relecture import REGLES, ReglesChangees, RelectureIncoherente, rejouer, revoir
 
-logger = logging.getLogger("skerra")
+logger = logging.getLogger("rafalune")
 
 SALON, SOLO, GUIDE = "salon", "solo", "guide"
 PLACES = 4

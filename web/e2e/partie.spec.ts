@@ -55,6 +55,16 @@ async function jouerSurLePlateau(page: Page, agir: (cible: Locator) => Promise<v
   await agir(valider(page));
 }
 
+/** Un tour de la partie guidée, comme l'explication le demande : poser, tourner le vent, aller, valider. */
+async function jouerLeTourGuide(page: Page, pose: string, tours: number, ile: string) {
+  await page.locator(`.prise[data-case="${pose}"]`).click();
+  for (let i = 0; i < tours; i++) await page.getByRole("button", { name: "Tourner le vent vers la droite" }).click();
+  await expect(valider(page)).toBeEnabled();
+  await page.locator(`.prise[data-case="${ile}"]`).click();
+  await expect(page.locator(".bilan")).toContainText("Coût");
+  await valider(page).click();
+}
+
 /** Le tour le plus court : poser et rester. */
 async function jouerALaSouris(page: Page) {
   await monTour(page).waitFor();
@@ -309,6 +319,101 @@ test("coup adverse, puis aperçu reçu : l'animation va jusqu'au bout, le coup s
   await expect(page.locator(".posee")).toBeVisible();
 });
 
+test("balise : rien avant l'arrivée du pion, et celle qui était déjà là reste visible", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie guidée" }).click();
+  for (const [pose, tours, ile, tour] of [["1,0", 0, "3,0", 3], ["2,1", 2, "1,2", 5]] as const) {
+    await monTour(page).waitFor();
+    await jouerLeTourGuide(page, pose, tours, ile);
+    await expect(dire(page)).toContainText(`Tour ${tour} `);
+  }
+  // L'automate de la partie guidée joue toujours pareil : il rejoint (3, 0), où le joueur a déjà sa balise.
+  await page.locator('[data-balise="1:3,0"]').waitFor({ state: "attached" });
+  // Le coup adverse, arrêté juste avant l'arrivée puis montré fini : ce qu'on voit de chaque balise de l'île rejointe.
+  const vues = await page.evaluate(() => {
+    const animations = document.getAnimations();
+    const pion = animations.find((a) => (a.effect as KeyframeEffect).target?.matches(".pions [data-siege='1']"))!;
+    const arrivee = Number(pion.effect!.getComputedTiming().endTime);
+    const opacite = (siege: number) => {
+      const disque = document.querySelector(`[data-balise="${siege}:3,0"]`)!;
+      return Number(getComputedStyle(disque).opacity) * Number(getComputedStyle(disque.querySelector(".balise")!).opacity);
+    };
+    const disque = () => Number(getComputedStyle(document.querySelector('[data-balise="1:3,0"]')!).opacity);
+    return [arrivee - 10, arrivee + 2000].map((temps) => {
+      for (const a of animations) { a.pause(); a.currentTime = temps; }
+      return { disque: disque(), nouvelle: opacite(1), ancienne: opacite(0) };
+    });
+  });
+  expect(vues).toEqual([{ disque: 0, nouvelle: 0, ancienne: 1 }, { disque: 1, nouvelle: 1, ancienne: 1 }]);
+});
+
+test("île traversée sans s'arrêter : sa balise attend le passage du pion", async ({ page }) => {
+  await page.goto("./");
+  const ecart = await page.evaluate(async () => {
+    const { creerPlateau2d } = await import(new URL("app/vue2d/index.js", document.baseURI).href);
+    const cadre = document.createElement("div");
+    document.querySelector("main")!.replaceChildren(cadre);
+    const plateau = creerPlateau2d(cadre, "fr", { toucher() {}, abandonner() {} });
+    const joueurs = [{ case: [3, 0], balises: [[1, 0], [3, 0]], liaisons: [] }];
+    plateau.montrer({ seq: 1, siege: null, vue: { iles: [[1, 0], [3, 0]], tuiles: [], poses: [], offre: [], actif: 0, joueurs } }, null);
+    const pas = [0, 1, 2].map((q) => ({ type: "pas", siege: 0, de: [q, 0], vers: [q + 1, 0], cout: 0, energie: 0 }));
+    plateau.animer([pas[0], { type: "balise", siege: 0, case: [1, 0], points: 3 }, pas[1], pas[2]]);
+    const animations = cadre.getAnimations({ subtree: true });
+    const x = () => new DOMMatrix(getComputedStyle(cadre.querySelector("[data-siege='0']")!).transform).e;
+    const aller = (temps: number) => { for (const a of animations) { a.pause(); a.currentTime = temps; } };
+    aller(5000);
+    const uneCase = x() / 3;
+    for (let temps = 0; temps <= 5000; temps += 5) {
+      aller(temps);
+      if (Number(getComputedStyle(cadre.querySelector("[data-balise='0:1,0']")!).opacity) > 0) return Math.abs(x() / uneCase - 1);
+    }
+    return Infinity;
+  });
+  expect(ecart).toBeLessThan(0.1); // en cases
+});
+
+for (const [depart, hauteur] of [["Jouer", 740], ["Jouer", 640], ["Partie guidée", 740], ["Partie guidée", 640]] as const) {
+  test(`bouton du relief, 360 × ${hauteur}, ${depart} : il ne couvre aucune case`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: hauteur });
+    // Le bouton n'existe qu'avec la vue en relief : on l'annonce, sans la charger.
+    await page.addInitScript(() => new MutationObserver(() => {
+      document.querySelector<HTMLScriptElement>('script[src="app/main.js"]')?.setAttribute("data-relief", "./vue3d/index.js");
+    }).observe(document, { childList: true, subtree: true }));
+    await page.goto("./");
+    await page.getByRole("button", { name: depart, exact: true }).click();
+    await monTour(page).waitFor();
+    await expect(page.getByRole("button", { name: "Plateau en relief" })).toBeVisible();
+    const couvertes = await page.evaluate(() => [...document.querySelectorAll(".prise")].filter((prise) => {
+      const r = prise.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== prise;
+    }).map((prise) => prise.getAttribute("data-case")));
+    expect(couvertes).toEqual([]);
+    expect(await page.evaluate(() => document.querySelector(".plateau2d")!.getBoundingClientRect().bottom - document.querySelector(".composeur")!.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
+  });
+}
+
+test("partie guidée, 360 × 640 : l'explication, le plateau et les choix tiennent ensemble", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie guidée" }).click();
+  for (const [pose, tours, ile] of [["1,0", 0, "3,0"], ["2,1", 2, "1,2"], [null, 0, ""]] as const) {
+    await monTour(page).waitFor();
+    await expect(page.locator(".lecon")).toBeVisible();
+    const v = await page.evaluate(() => {
+      const [lecon, plateau, choix, prise] = [".lecon", ".plateau2d", ".composeur", ".prise"].map((c) => document.querySelector(c)!.getBoundingClientRect());
+      return { haut: lecon!.top, sousLecon: plateau!.top - lecon!.bottom, cache: plateau!.bottom - choix!.top, bas: choix!.bottom - innerHeight, prise: prise!.width };
+    });
+    expect(v.haut).toBeGreaterThanOrEqual(0);
+    expect(v.sousLecon).toBeGreaterThanOrEqual(0);
+    expect(v.cache).toBeLessThanOrEqual(1);
+    expect(v.bas).toBeLessThanOrEqual(1);
+    expect(v.prise).toBeGreaterThanOrEqual(44);
+    if (!pose) break;
+    await jouerLeTourGuide(page, pose, tours, ile);
+    await expect(monTour(page)).toHaveCount(0);
+  }
+});
+
 test("vue en relief : absente tant qu'elle n'est pas livrée, puis chargée à la demande, et retour à plat si elle abandonne", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Partie guidée" }).click();
@@ -330,6 +435,12 @@ test("vue en relief : absente tant qu'elle n'est pas livrée, puis chargée à l
   await page.getByRole("button", { name: "Plateau en relief" }).click();
   await expect(page.locator("#faux-relief")).toHaveText("fr 0 pose");
   await expect(page.locator(".plateau2d")).toHaveCount(0);
+  // La vue en relief pose son bouton à .4rem du haut et .5rem du bord : celui-ci s'aligne dessus.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await page.evaluate(() => {
+    const [cadre, bouton] = [".plateau.relief", ".bascule"].map((c) => document.querySelector(c)!.getBoundingClientRect());
+    return [bouton!.top - cadre!.top, cadre!.right - bouton!.right].map((x) => Math.round(x * 10) / 10);
+  })).toEqual([6.4, 8]);
   await page.locator("#faux-relief").click();
   await expect(page.locator("#faux-relief")).toHaveText("fr 0 trajet 1,0");
   await page.locator("#faux-relief").dispatchEvent("dblclick");

@@ -71,7 +71,7 @@ form button { display: block; margin-top: .5rem; }
 .signe { fill: var(--signe); }
 .basalte { fill: var(--basalte); } .lichen { stroke: var(--basalte); stroke-width: .35; }
 .lichen.clair { fill: #a7b850; } .lichen.sombre { fill: #8b9d45; } .lichen.haut { fill: #cfdc70; }
-.quai { fill: #f2c879; } .bassin { fill: #d9a24f; } .bollard { fill: #6d4f2b; }
+.quai { fill: #4b5a68; } .bord, .bollard { fill: #a9b8bf; } .bollard { stroke: var(--basalte); stroke-width: .5; } .ancre { fill: none; stroke: #a9b8bf; stroke-width: 1.1; stroke-linecap: round; }
 .gaine { fill: none; stroke: #0f191e; stroke-width: 2.5; stroke-linecap: round; } .fil { fill: none; stroke: var(--equipage); stroke-width: 1.35; }
 .liaison.siege-1 .fil { stroke-dasharray: 4 1.2; } .liaison.siege-2 .fil { stroke-dasharray: 1.4 1.2; } .liaison.siege-3 .fil { stroke-dasharray: 5 1 1.2 1; }
 .feu { fill: #0f191e; stroke: #fff; stroke-width: .5; } .pion, .balise { fill: var(--equipage); stroke: #0f191e; stroke-linejoin: round; } .pion { stroke-width: 1; } .balise { stroke-width: 0; }
@@ -122,6 +122,23 @@ form button { display: block; margin-top: .5rem; }
 .mots ul { margin: 0; padding-left: 1.25rem; }
 .scores, .journal { margin-top: .5rem; } .scores tbody { font-size: .9rem; } .scores thead th { font-size: .75rem; } .scores th, .scores td { padding-inline: .1rem; } .journal h2 { margin: .5rem 0; } .journal ol { margin: 0; padding-left: 2rem; }
 
+/* Plateau à plat et bouton du relief : une bande libre au-dessus, pour ne couvrir aucune case. */
+@media (max-width: 59.99rem) {
+  .scene:has(> .bascule:not([hidden])) > .plateau:not(.relief) { padding-top: 2.75rem; } .plateau:not(.relief) + .bascule { top: .125rem; }
+  .scene:has(> .bascule:not([hidden])) .plateau2d { max-height: max(18rem, calc(100svh - 20.5rem)); }
+}
+/* Partie guidée sur un écran peu haut : les équipages passent sous les choix et le plateau se réduit, sans descendre sous 44 px par case. */
+@media (max-width: 59.99rem) and (max-height: 50rem) {
+  .lecon:not(:empty) ~ .vue { display: flex; flex-direction: column; }
+  .lecon:not(:empty) ~ .vue > :is(.equipages, .mots) { order: 1; }
+  .corps > .lecon p { margin: 0; font-size: .875rem; line-height: 1.3; } .corps > .lecon { padding-block: .25rem; } .corps > .lecon button { min-height: 2rem; }
+  .lecon:not(:empty) ~ .vue > .scene .plateau2d { max-height: max(18rem, calc(100svh - 22.25rem)); }
+  /* Pas de place pour la bande : le bouton passe aussi sous les choix. */
+  .lecon:not(:empty) ~ .vue > .scene:has(> .plateau:not(.relief)) { display: contents; }
+  .lecon:not(:empty) ~ .vue .scene:has(> .bascule) > .plateau:not(.relief) { padding-top: 0; }
+  .lecon:not(:empty) ~ .vue .plateau:not(.relief) + .bascule { position: static; order: 1; align-self: start; margin-top: .5rem; }
+}
+
 /* --- Accueil --- */
 [data-ecran=accueil] h1 { margin: .25rem 0 0; font-size: 2.25rem; letter-spacing: -.02em; } .accroche { margin: 0 0 .5rem; font-size: 1.0625rem; }
 .exemple { margin: .5rem -1rem 1rem; } .exemple .plateau2d { max-height: 16.5rem; }
@@ -135,7 +152,7 @@ form button { display: block; margin-top: .5rem; }
   main:is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .corps { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: repeat(14, auto) 1fr; column-gap: 1.5rem; }
   .corps > *, .vue > * { grid-column: 2; min-width: 0; }
   .corps > .vue { display: contents; }
-  .vue > .scene { grid-column: 1; grid-row: 1 / -1; } .scene .plateau { margin: 0; border-radius: 1rem; position: sticky; top: 1rem; } .bascule { right: .75rem; top: .75rem; }
+  .vue > .scene { grid-column: 1; grid-row: 1 / -1; align-self: start; position: sticky; top: 1rem; } .scene .plateau { margin: 0; border-radius: 1rem; } .bascule { right: .5rem; } /* même marge que le bouton de la vue en relief */
   .composeur { position: static; margin-inline: 0; padding-inline: 0; border: 0; background: none; } .vents .icone-tuile { width: 3.5rem; height: 3.5rem; } .consigne { font-size: 1.125rem; } .dit { min-height: 4.5em; } .coordonnees { font-size: 3.4px !important; }
   main[data-ecran=accueil] { display: grid; grid-template-columns: 1fr 1.25fr; grid-template-rows: repeat(7, auto) 1fr; column-gap: 2.5rem; align-items: start; padding-top: 1.5rem; }
   [data-ecran=accueil] > * { grid-column: 1; } [data-ecran=accueil] .exemple { grid-column: 2; grid-row: 1 / span 8; margin: 0; border-radius: 1rem; } .exemple .plateau2d { max-height: 80vh; }

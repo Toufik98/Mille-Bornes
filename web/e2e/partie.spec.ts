@@ -1,5 +1,6 @@
 import { execSync } from "node:child_process";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { SLUG } from "../src/textes.ts";
 
 const dire = (page: Page) => page.locator(".tour");
 /** Numéro du dernier coup montré, 0 avant le premier. */
@@ -164,11 +165,11 @@ test("même place dans une deuxième page, puis retour dans la première", async
 test("partie guidée : l'explication suit les tours et se passe", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Partie guidée" }).click();
-  await expect(page.locator(".lecon")).toContainText("Posez la Brise en (1, 0)");
+  await expect(page.locator(".lecon")).toContainText("Posez le Courant en (1, 0)");
   await page.getByLabel("Case où la poser").selectOption({ label: "(1, 0)" });
   await page.getByRole("button", { name: "Aller à (3, 0)" }).click();
   await page.getByRole("button", { name: "Poser et partir" }).click();
-  await expect(page.locator(".lecon")).toContainText("Posez la Brise en (2, 1)");
+  await expect(page.locator(".lecon")).toContainText("Posez le Courant en (2, 1)");
   await page.getByRole("button", { name: "Passer l'explication" }).click();
   await expect(page.locator(".lecon")).toBeHidden();
   await jouerALaSouris(page);
@@ -190,7 +191,7 @@ for (const [langue, chemin, texte] of [
       });
     });
     await page.route("**/relectures/*", (r) => r.fulfill({ status: 410, json: { detail: { code: "partie_illisible", message: "x" } } }));
-    await page.addInitScript(() => localStorage.setItem("rafalune.salons", "ABCDEF"));
+    await page.addInitScript((cle) => localStorage.setItem(cle, "ABCDEF"), `${SLUG}.salons`);
     await page.goto(`${chemin}?salon=ABCDEF`);
     await expect(page.getByText(texte)).toBeVisible();
     await page.waitForTimeout(1500);

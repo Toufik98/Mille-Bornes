@@ -22,3 +22,4 @@ ecrire("methode/index.html", methode("fr"));
 ecrire("en/method/index.html", methode("en"));
 ecrire("404.html", absente("fr"));
 ecrire("en/404.html", absente("en"));
+cpSync(join(import.meta.dirname, "node_modules/three/LICENSE"), join(dist, "app/vue3d/LICENSE.txt"));

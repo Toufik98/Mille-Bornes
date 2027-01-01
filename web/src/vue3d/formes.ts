@@ -5,7 +5,8 @@ import { angle, CASES, centre, estIle, estPort, HAUT, type Point } from "./geome
 export interface Forme { sommets: number[]; normales: number[]; couleurs: number[] }
 type Plan = [x: number, z: number];
 
-export const EQUIPAGES = ["#ffc928", "#ffffff", "#3d74ff", "#e0559f"];
+/** Mêmes formes et mêmes couleurs, par siège, que le plateau à plat (style.css et vue2d/). */
+export const EQUIPAGES = ["#ffc928", "#ffffff", "#4d80ff", "#e86fc0"];
 export const SOMBRE = "#1b2026";
 const BASALTE = "#232a33", BASALTE_CLAIR = "#39434f", LICHEN = "#a9bb58", LICHEN_SOMBRE = "#869a49";
 const QUAI = "#4b5a68", QUAI_BORD = "#a9b8bf", CADRE = "#8ba4ae", DALLE = "#dbe7e4", DALLE_LIBRE = "#8ed3ce", DALLE_BORD = "#8ea8ab", SIGNE = "#173440";
@@ -112,15 +113,16 @@ export function tuile(genre: Tuile): Forme {
   return pile;
 }
 
-/** Empreinte au sol d'un équipage : elle sert aussi de dessin dans la légende. */
-export function empreinte(siege: number, marge = 0): Plan[] {
+/** Empreinte au sol d'un équipage. */
+function empreinte(siege: number, marge = 0): Plan[] {
   const m = 0.46 + marge;
   if (siege === 0) return polygone(14, m, 0, 0, 0);
   if (siege === 1) return polygone(4, 0.52 + marge * 1.4, 0, 0, Math.PI / 4);
   if (siege === 2) return polygone(3, 0.6 + marge * 2, 0, 0.08, Math.PI / 6);
-  return [[0.29 + marge * 1.1, 0], [0, 0.56 + marge * 2], [-0.29 - marge * 1.1, 0], [0, -0.56 - marge * 2]];
+  const pointe = polygone(4, 0.6 + marge * 1.6, 0, 0, 0), creux = polygone(4, 0.27 + marge, 0, 0, Math.PI / 4);
+  return pointe.flatMap((p, i) => [p, creux[i]!]);
 }
-/** Toupie, cube, pyramide, losange : quatre contours différents de dessus comme de côté, sur un socle sombre. */
+/** Toupie, cube, pyramide, losange aux côtés creusés : quatre contours différents de dessus comme de côté, sur un socle sombre. */
 export function equipage(siege: number): Forme {
   const pile = new Pile(), pied = empreinte(siege), couleur = EQUIPAGES[siege]!;
   const fois = (k: number) => pied.map(([x, z]): Plan => [x * k, z * k]);

@@ -20,12 +20,12 @@ export interface Options {
 const HAUT = new Vector3(0, 1, 0);
 
 export function ouvrirRendu(toile: HTMLCanvasElement, demander: () => void) {
-  const rendu = new WebGLRenderer({ canvas: toile, antialias: true });
+  const rendu = new WebGLRenderer({ canvas: toile, antialias: true, alpha: true });
   rendu.shadowMap.enabled = true;
   rendu.shadowMap.type = PCFShadowMap;
   rendu.shadowMap.autoUpdate = false;
-  const monde = new Scene(), fond = new Color();
-  monde.background = fond;
+  // Sans fond : le ciel est celui de la page, commun aux deux vues.
+  const monde = new Scene();
   const matiere = new MeshLambertMaterial({ vertexColors: true });
   const matiereDessus = new MeshLambertMaterial({ vertexColors: true, depthTest: false, depthWrite: false, transparent: true });
   const mailles: InstancedMesh[] = [];
@@ -84,7 +84,6 @@ export function ouvrirRendu(toile: HTMLCanvasElement, demander: () => void) {
         demander();
       };
     },
-    fond(couleur: string) { fond.set(couleur); demander(); },
     image: () => rendu.render(monde, camera),
     taille(l: number, h: number, densite: number) {
       [largeur, hauteur] = [l, h];

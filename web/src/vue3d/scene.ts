@@ -1,6 +1,7 @@
 /** Traduit un instant de la partie en exemplaires de formes. */
-import { type Case, memeCase, type Tuile, type Vue } from "../contrat.ts";
+import { type Case, memeCase, type Tuile } from "../contrat.ts";
 import type { Preparation } from "../plateau.ts";
+import type { Situation } from "../vue.ts";
 import { bande, contour, equipage, EQUIPAGES, pastille, socle, terrain, tuile } from "./formes.ts";
 import { angle, centre, estIle, estPort, HAUT, lieuBalise, lieuPion, type Point, PORT, sol } from "./geometrie.ts";
 import type { Instant } from "./recit.ts";
@@ -9,7 +10,7 @@ import type { Lieu, Rendu } from "./trois.ts";
 const TUILES: Tuile[] = ["brise", "fourche", "tourbillon"];
 /** Nombre de cases, et de paires de lieux pour quatre équipages : des places réservées, pas des règles. */
 const MAX_CASES = 37, MAX_LIAISONS = 160;
-const PROPOSE = "#ffffff", CHOISI = "#7df0d2";
+const CHOIX = "#8ff0ff", BLANC = "#ffffff";
 
 export function creerScene(rendu: Rendu, iles: Case[]) {
   const fixe = rendu.calque(terrain(iles), { max: 1, ombre: true });
@@ -18,8 +19,9 @@ export function creerScene(rendu: Rendu, iles: Case[]) {
   const pions = formes.map((f) => rendu.calque(f, { max: 1, ombre: true }));
   const balises = formes.map((f) => rendu.calque(f, { max: MAX_CASES, ombre: true }));
   const liaisons = rendu.calque(bande(0.072), { max: MAX_LIAISONS });
-  const actif = rendu.calque(socle(), { max: 1 });
+  const socles = rendu.calque(socle(), { max: 2 });
   const proposees = rendu.calque(contour(false), { max: MAX_CASES });
+  const derniere = rendu.calque(contour(false), { max: 1 });
   const choisies = rendu.calque(contour(true), { max: 2 });
   const trajet = rendu.calque(bande(0.17), { max: MAX_CASES, dessus: true });
   const etapes = rendu.calque(pastille(), { max: MAX_CASES, dessus: true });
@@ -32,7 +34,7 @@ export function creerScene(rendu: Rendu, iles: Case[]) {
     return { ou: [x!, y, z!], angle: Math.atan2(dz, dx), taille: [Math.max(1e-3, Math.hypot(dx, dz) * part), 1, 1] };
   };
 
-  return (instant: Instant, vue: Vue, preparation: Preparation | null): void => {
+  return (instant: Instant, { vue, siege: moi }: Situation, preparation: Preparation | null): void => {
     const pose = preparation?.pose ?? null, aPoser = pose && vue.offre[pose.place];
     const visibles = aPoser
       ? [...instant.tuiles.filter((t) => !memeCase(t.case, pose.case)), { case: pose.case, tuile: aPoser, dir: pose.dir, taille: 1 }]
@@ -60,8 +62,11 @@ export function creerScene(rendu: Rendu, iles: Case[]) {
       return { lieu: { ou: [x, y, z], taille: [taille, taille, taille] }, rayon: taille };
     });
     pions.forEach((calque, siege) => calque(debout[siege] ? [debout[siege].lieu] : []));
-    const moi = instant.actif === null ? undefined : debout[instant.actif];
-    actif(moi ? [{ ou: [moi.lieu.ou[0], moi.lieu.ou[1] + 0.005, moi.lieu.ou[2]], taille: [moi.rayon, 1, moi.rayon] }] : []);
+    // Cercle clair sous l'équipage de la personne, cercle de couleur sous celui dont on voit le tour.
+    socles([...new Set([moi, instant.actif])].flatMap((siege): Lieu[] => {
+      const p = siege === null ? undefined : debout[siege];
+      return p ? [{ ou: [p.lieu.ou[0], p.lieu.ou[1] + 0.005, p.lieu.ou[2]], taille: [p.rayon, 1, p.rayon], teinte: siege === instant.actif ? CHOIX : BLANC }] : [];
+    }));
 
     // Au Port, une petite marque seulement au bout d'une liaison.
     const arrivees = instant.liaisons.filter((l) => l.longueur === 1 && (estPort(l.a) || estPort(l.b)));
@@ -76,13 +81,13 @@ export function creerScene(rendu: Rendu, iles: Case[]) {
 
     const pas = preparation?.trajet ?? [];
     const bord = (c: Case): Point => { const [x, , z] = sur(c); return [x, estIle(c, iles) ? HAUT.balise + 0.12 : sol(c, iles) + 0.03 + (estPort(c) ? 0.02 : 0), z]; };
-    proposees((preparation?.possibles ?? []).map((p) => ({ ou: bord(p.case), teinte: PROPOSE })));
-    choisies([...(pose ? [pose.case] : []), ...pas.slice(-1)].map((c) => ({ ou: bord(c), teinte: CHOISI })));
+    proposees((preparation?.possibles ?? []).map((p) => ({ ou: bord(p.case), teinte: CHOIX })));
+    derniere(instant.derniere ? [{ ou: bord(instant.derniere), teinte: BLANC }] : []);
+    choisies([...(pose ? [pose.case] : []), ...pas.slice(-1)].map((c) => ({ ou: bord(c), teinte: CHOIX })));
     const depart = vue.actif === null ? null : vue.joueurs[vue.actif]!.case;
     const chemin = depart && pas.length ? [depart, ...pas] : [];
-    trajet(chemin.slice(1).map((c, i) => ({ ...entre(centre(chemin[i]!), centre(c), HAUT.ile), teinte: CHOISI })));
-    etapes(chemin.slice(1).map((c) => { const [x, z] = centre(c); return { ou: [x, HAUT.ile + 0.05, z], teinte: CHOISI }; }));
+    trajet(chemin.slice(1).map((c, i) => ({ ...entre(centre(chemin[i]!), centre(c), HAUT.ile), teinte: CHOIX })));
+    etapes(chemin.slice(1).map((c) => { const [x, z] = centre(c); return { ou: [x, HAUT.ile + 0.05, z], teinte: CHOIX }; }));
   };
 }
 export type Peindre = ReturnType<typeof creerScene>;
-

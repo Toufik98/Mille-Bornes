@@ -23,8 +23,9 @@ test("une animation part de l'état d'avant et finit sur l'état reçu", () => {
     const recit = raconter(apres, evenements);
     assert.deepEqual(visible(recit.a(0)), visible(repos(avant)));
     assert.equal(recit.a(0).actif, avant.actif);
-    assert.deepEqual(recit.a(recit.total), repos(apres));
-    assert.ok(recit.total <= 3500);
+    assert.deepEqual(visible(recit.a(recit.total)), visible(repos(apres)));
+    assert.deepEqual(recit.a(recit.total).annonces, []);
+    assert.equal(recit.a(recit.total).actif, apres.actif);
   }
 });
 

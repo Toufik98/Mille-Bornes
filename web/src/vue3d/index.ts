@@ -1,10 +1,10 @@
 /** Plateau en relief : chargé à la demande, il dessine seulement quand quelque chose change. */
 import type { Case, Evenement } from "../contrat.ts";
-import { el, remplir } from "../dom.ts";
+import { ecrire, el, remplir } from "../dom.ts";
 import type { FabriquePlateau, Preparation } from "../plateau.ts";
 import type { Situation } from "../vue.ts";
 import { designe } from "./choix.ts";
-import { empreinte, EQUIPAGES, SOMBRE } from "./formes.ts";
+import { SOMBRE } from "./formes.ts";
 import { CASES, centre, dessusDe, type Point } from "./geometrie.ts";
 import { type Instant, raconter, type Recit, repos } from "./recit.ts";
 import { creerScene, type Peindre } from "./scene.ts";
@@ -16,21 +16,19 @@ const DENSITE_MAX = 2;
 const TOUCHER_PX = 9, TOUCHER_MS = 600;
 /** Un coût affiché désigne sa case, même si un relief passe devant elle. */
 const ETIQUETTE_PX = 14;
-const CIEL = { clair: "#556c78", sombre: "#2b3d47" };
 
 export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
   const t = TEXTES_3D[langue];
-  const toile = el("canvas"), etiquettes = el("div"), legende = el("div");
+  const toile = el("canvas"), etiquettes = el("div");
   const scene = el("div", { "aria-hidden": "true" }, toile, etiquettes);
-  const changer = el("button", { type: "button", onclick: () => { dessus = !dessus; bougee = false; cadrer(); } });
-  const recentrer = el("button", { type: "button", hidden: true, onclick: () => { bougee = false; changer.focus(); cadrer(); } }, t.recentrer);
-  legende.setAttribute("aria-hidden", "true");
-  const racine = el("div", {}, scene, legende, el("div", { class: "choix" }, changer, recentrer));
+  const changer = el("button", { type: "button", onclick: () => { if (!bougee) dessus = !dessus; bougee = false; cadrer(); } });
+  // Le bouton est au-dessus du plateau, sur la même bande que celui de la page : aucune case n'est couverte.
+  const bande = el("div", {}, changer), racine = el("div", {}, bande, scene);
   // La politique de sécurité interdit les attributs style ; ces affectations, elles, sont permises.
-  Object.assign(scene.style, { position: "relative", overflow: "hidden", aspectRatio: "1.06", maxHeight: "72svh", width: "100%", borderRadius: ".4rem" });
+  Object.assign(bande.style, { padding: ".4rem .5rem", fontSize: ".875rem" });
+  Object.assign(scene.style, { position: "relative", overflow: "hidden", aspectRatio: "1.06", maxHeight: "72svh", width: "100%" });
   Object.assign(toile.style, { position: "absolute", inset: "0", width: "100%", height: "100%", display: "block" });
   Object.assign(etiquettes.style, { position: "absolute", inset: "0", pointerEvents: "none" });
-  Object.assign(legende.style, { display: "flex", flexWrap: "wrap", gap: ".25rem 1rem", marginTop: ".5rem" });
   conteneur.append(racine);
 
   let rendu: Rendu | null = null;
@@ -40,9 +38,9 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
     // La page n'a pas encore reçu ce plateau : la prévenir juste après.
     queueMicrotask(() => { if (!detruit) gestes.abandonner(); });
   }
-  const calme = matchMedia("(prefers-reduced-motion: reduce)"), nuit = matchMedia("(prefers-color-scheme: dark)");
+  const calme = matchMedia("(prefers-reduced-motion: reduce)");
   let detruit = false, attendue = 0, dessus = matchMedia("(pointer: coarse)").matches, bougee = false;
-  let situation: Situation | null = null, preparation: Preparation | null = null, peindre: Peindre | null = null;
+  let situation: Situation | null = null, derniere: Case | null = null, preparation: Preparation | null = null, peindre: Peindre | null = null;
   let recit: (Recit & { debut: number | null }) | null = null;
   let notes: { noeud: HTMLElement; ou: Point; rang: number; bas: number; cout: Case | null; x: number; y: number; demi: number }[] = [], notesMontrees = "";
 
@@ -55,7 +53,7 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
     if (recit) {
       recit.debut ??= maintenant;
       const temps = maintenant - recit.debut;
-      if (temps >= recit.total) { recit = null; composer(repos(situation.vue)); } else { composer(recit.a(temps)); demander(); }
+      if (temps >= recit.total) { recit = null; composer(repos(situation.vue, derniere)); } else { composer(recit.a(temps)); demander(); }
     }
     rendu.image();
     const [bx, bz] = rendu.versLeBas();
@@ -71,7 +69,7 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
 
   function composer(instant: Instant): void {
     const { vue, noms } = situation!;
-    peindre!(instant, vue, preparation);
+    peindre!(instant, situation!, preparation);
     // Le coût se place en bas de la case : la flèche du vent reste visible.
     const textes = [
       ...(preparation?.etape === "trajet" ? preparation.possibles.map((p) => ({ c: p.case, texte: String(p.cout), rang: 0, bas: 0.45, cout: p.case })) : []),
@@ -92,31 +90,12 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
     for (const n of notes) n.demi = n.noeud.offsetWidth / 2;
   }
 
-  function nommer({ vue, noms }: Situation): void {
-    remplir(legende, ...vue.joueurs.map((_, siege) => {
-      const ns = "http://www.w3.org/2000/svg", dessin = document.createElementNS(ns, "svg"), forme = document.createElementNS(ns, "polygon");
-      dessin.setAttribute("viewBox", "-.8 -.8 1.6 1.6");
-      dessin.setAttribute("width", "24");
-      dessin.setAttribute("height", "24");
-      for (const [cle, valeur] of Object.entries({ points: empreinte(siege).map((p) => p.join()).join(" "), fill: EQUIPAGES[siege]!, stroke: SOMBRE, "stroke-width": ".14" })) forme.setAttribute(cle, valeur);
-      dessin.append(forme);
-      if (siege === 0) {
-        const point = document.createElementNS(ns, "circle");
-        point.setAttribute("r", ".12");
-        point.setAttribute("fill", SOMBRE);
-        dessin.append(point);
-      }
-      const nom = el("span", {}, noms[siege]!), ligne = el("span", {}, dessin, nom);
-      Object.assign(ligne.style, { display: "inline-flex", alignItems: "center", gap: ".35rem" });
-      if (siege === vue.actif) Object.assign(nom.style, { fontWeight: "700", textDecoration: "underline" });
-      return ligne;
-    }));
-  }
+  /** Un seul bouton : il rend d'abord le point de vue de départ, puis change de vue. */
+  const nommer = () => ecrire(changer, bougee ? t.recentrer : dessus ? t.incline : t.dessus);
 
   /** Le plateau entier tient dans la toile, sauf si la personne a choisi son point de vue. */
   function cadrer(): void {
-    changer.textContent = dessus ? t.incline : t.dessus;
-    recentrer.hidden = !bougee;
+    nommer();
     const { clientWidth: l, clientHeight: h } = toile;
     if (!rendu || !l || !h) return;
     rendu.gestesTactiles(!dessus);
@@ -137,7 +116,6 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
     demander();
   }
 
-  const teinter = () => rendu?.fond(nuit.matches ? CIEL.sombre : CIEL.clair);
   const perdre = (e: Event) => { e.preventDefault(); gestes.abandonner(); };
   const viser = (e: MouseEvent): Case | null => {
     const boite = toile.getBoundingClientRect(), x = e.clientX - boite.left, y = e.clientY - boite.top;
@@ -166,7 +144,7 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
   };
   /** La molette fait défiler la page ; avec Ctrl, ou au pincement du pavé tactile, elle approche le plateau. */
   const rouler = (e: WheelEvent) => { if (e.ctrlKey) bouger(); else e.stopPropagation(); };
-  const bouger = () => { bougee = true; recentrer.hidden = false; };
+  const bouger = () => { bougee = true; nommer(); };
 
   const observateur = new ResizeObserver(cadrer);
   if (rendu) {
@@ -176,8 +154,6 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
     toile.addEventListener("pointerup", lever);
     toile.addEventListener("pointercancel", lever);
     scene.addEventListener("wheel", rouler, { capture: true, passive: true });
-    nuit.addEventListener("change", teinter);
-    teinter();
     cadrer();
     observateur.observe(toile);
   }
@@ -187,15 +163,17 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
       if (!rendu || detruit) return;
       // Les îles ne changent pas pendant une partie.
       peindre ??= creerScene(rendu, nouvelle.vue.iles);
-      recit = null;
+      // Même état : le coup en train de se jouer continue, la préparation s'affiche par-dessus.
+      if (situation?.seq !== nouvelle.seq) recit = derniere = null;
       situation = nouvelle;
       preparation = coup;
-      nommer(nouvelle);
-      composer(repos(nouvelle.vue));
+      if (!recit) composer(repos(nouvelle.vue, derniere));
       demander();
     },
     animer(evenements: Evenement[]) {
-      if (!rendu || detruit || !situation || calme.matches) return;
+      if (!rendu || detruit || !situation) return;
+      derniere = evenements.find((e) => e.type === "tuile_posee")?.case ?? derniere;
+      if (calme.matches) return composer(repos(situation.vue, derniere));
       recit = { ...raconter(situation.vue, evenements), debut: null };
       demander();
     },
@@ -204,7 +182,6 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
       detruit = true;
       cancelAnimationFrame(attendue);
       observateur.disconnect();
-      nuit.removeEventListener("change", teinter);
       toile.removeEventListener("webglcontextlost", perdre);
       toile.removeEventListener("pointerdown", baisser);
       toile.removeEventListener("pointermove", glisser);

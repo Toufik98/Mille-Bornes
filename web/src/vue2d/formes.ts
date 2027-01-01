@@ -25,7 +25,7 @@ export const hexagone = (rayon: number, [x, y]: Point = [0, 0]): string =>
 
 /** Quatre silhouettes, une par siège : elles se distinguent sans la couleur. */
 const SILHOUETTES = [
-  "M0 5C-1 1.6-4.8 1-4.8-1.9-4.8-3.9-2.6-4.7 0-4.7S4.8-3.9 4.8-1.9C4.8 1 1 1.6 0 5Z",
+  "M-4.6 0A4.6 4.6 0 1 1 4.6 0 4.6 4.6 0 1 1-4.6 0ZM-1.5 0A1.5 1.5 0 1 0 1.5 0 1.5 1.5 0 1 0-1.5 0Z",
   "M-3.9-3.9H3.9V3.9H-3.9Z",
   "M0-4.9 4.8 3.8H-4.8Z",
   "M0-5.4 1.7-1.7 5.4 0 1.7 1.7 0 5.4-1.7 1.7-5.4 0-1.7-1.7Z",

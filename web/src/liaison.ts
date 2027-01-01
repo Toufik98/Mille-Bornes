@@ -238,7 +238,9 @@ export class Liaison {
       else this.#attendreReponse();
     }
     // Le prochain coup, joué ou par défaut, arrive au plus tard après l'échéance.
-    if (!this.#coup && message.echeance !== null) this.#attendreReponse(Math.min(message.echeance, TOUR_MAX) + PATIENCE);
+    const { echeance } = message;
+    // Une comparaison, pas Math.min : c'est la borne que CodeQL sait reconnaître.
+    if (!this.#coup && echeance !== null) this.#attendreReponse((echeance < TOUR_MAX ? echeance : TOUR_MAX) + PATIENCE);
     this.#suivi.etat(message);
   }
 

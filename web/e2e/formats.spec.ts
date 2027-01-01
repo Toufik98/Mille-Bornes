@@ -106,3 +106,20 @@ for (const [police, taille] of [[32, [360, 740]], [24, [360, 740]], [32, [1440, 
     await navigateur.close();
   });
 }
+
+for (const langue of ["fr", "en"] as const) {
+  test(`paysage 740 × 360, texte de 32 px (${langue}) : l'un sous l'autre, un tour joué au doigt`, async ({ playwright }) => {
+    const navigateur = await playwright.chromium.launch({ args: ["--blink-settings=defaultFontSize=32"] });
+    const page = await ouvrir(navigateur, [740, 360], "Jouer", langue);
+    expect(await largeurDeCase(page)).toBeGreaterThanOrEqual(24);
+    expect(await defauts(page)).toEqual(AUCUN);
+    // Le plateau tient dans la hauteur de l'écran : une fois atteint, ses 37 cases répondent au doigt.
+    await page.locator(".plateau2d").evaluate((e) => e.scrollIntoView());
+    expect(await touchables(page)).toBe(37);
+    await page.locator(".prise.possible").first().tap();
+    await expect(page.locator("#valider")).toBeEnabled();
+    await page.locator("#valider").tap();
+    await expect(page.locator(".journal li").first()).toBeAttached();
+    await navigateur.close();
+  });
+}

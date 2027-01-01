@@ -36,7 +36,9 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
   let file: { situation: Situation; evenements: Evenement[] | null }[] = [];
   let minuterie: ReturnType<typeof setTimeout> | undefined;
 
-  const gestes = { toucher: (c: Case) => composeur.toucher(c), abandonner: () => { void basculer(false); ecrire(sansRelief, p.sansRelief); } };
+  const gestes = { toucher: (c: Case) => composeur.toucher(c), abandonner: () => { void basculer(false); refuserRelief(); } };
+  /** Le panneau du tour peut couvrir le bas du plateau : la raison s'écrit aussi dedans, à la place de la consigne, jusqu'au geste suivant. */
+  const refuserRelief = () => { ecrire(sansRelief, p.sansRelief); composeur.prevenir(p.sansRelief); };
   const poserPlateau = (fabrique: FabriquePlateau) => {
     plateau?.detruire();
     remplir(cadre);
@@ -65,7 +67,7 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
         enRelief = true;
         poserPlateau(creerPlateau3d);
       } catch {
-        if (!detruit && moi === demande) { enRelief = false; poserPlateau(creerPlateau2d); ecrire(sansRelief, p.sansRelief); }
+        if (!detruit && moi === demande) { enRelief = false; poserPlateau(creerPlateau2d); refuserRelief(); }
       } finally {
         bascule.disabled = false;
       }
@@ -162,6 +164,8 @@ class Composeur {
   readonly #change: () => void;
   readonly #consigne = el("p", { class: "consigne", role: "status", tabindex: -1 });
   readonly #bilan = el("p", { class: "bilan", role: "status" });
+  /** Message qui prend la place de la consigne jusqu'au geste suivant. */
+  #avis = "";
   readonly #sens = el("span", { class: "lecteur", role: "status" });
   readonly #vents = el("div", { class: "vents" });
   readonly #reglages: HTMLFieldSetElement;
@@ -245,6 +249,7 @@ class Composeur {
     this.racine.hidden = s.siege === null || s.vue.fin !== null;
     if (this.racine.hidden) return;
     if (nouveau) {
+      this.#avis = "";
       this.#place = Math.max(0, s.vue.offre.findIndex((x) => x !== null));
       this.#ou = this.#reponse = null;
       this.#trajet = [];
@@ -269,6 +274,12 @@ class Composeur {
       if (vers) this.#aller(vers.par);
       else ecrire(this.#consigne, this.#p.consigne.loin);
     }
+  }
+
+  /** Message qui ne vient pas d'un geste sur le plateau. */
+  prevenir(texte: string): void {
+    this.#avis = texte;
+    if (this.#s && !this.racine.hidden) this.#afficher();
   }
 
   /** Pourquoi le serveur ne propose pas cette case : ce qu'on y voit, ou à défaut le tour d'avant. */
@@ -305,11 +316,13 @@ class Composeur {
 
   /** Le vent a changé : le trajet déjà choisi est gardé s'il reste permis. */
   #regler(): void {
+    this.#avis = "";
     if (this.#ou) void this.#demander(true);
     else this.#afficher();
   }
 
   #poser(c: Case | null): void {
+    this.#avis = "";
     this.#ou = c;
     this.#reponse = null;
     this.#trajet = [];
@@ -384,6 +397,7 @@ class Composeur {
       ecrire(this.#consigne, part ? (issue ? p.consigne.suite : p.consigne.arrete) : issue ? p.consigne.depart : p.consigne.bloque);
       ecrire(this.#bilan, part ? p.bilan(r.cout, r.reste, r.score.total, r.score.total - moi.score.total) : "");
     }
+    if (this.#avis) ecrire(this.#consigne, this.#avis);
     this.#case.value = this.#ou ? String(s.vue.poses.findIndex((c) => memeCase(c, this.#ou!))) : "";
     const choix = (r?.atteignables ?? []).map((a, i) => ({ a, i, ile: estIle(s.vue, a.case) })).sort((x, y) => Number(y.ile) - Number(x.ile) || x.a.cout - y.a.cout);
     remplir(this.#destination, ...choix.map(({ a, i }) => el("option", { value: i }, p.option(direCase(this.#t, a.case, s.vue.iles), a.cout))));

@@ -554,14 +554,23 @@ test("gains sur une même île : l'un sous l'autre, entiers, et l'élan d'une au
 test("sans WebGL, le bouton du relief dit pourquoi rien ne change", async ({ playwright }) => {
   const navigateur = await playwright.chromium.launch({ args: ["--disable-3d-apis"] });
   const page = await nouvelle(navigateur);
+  await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("./");
   test.skip(await page.locator("script[data-relief]").count() === 0, "page construite sans la vue en relief");
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await monTour(page).waitFor();
   await page.getByRole("button", { name: "Plateau en relief" }).click();
   await expect(page.locator(".sans-relief")).toHaveText("Le plateau en relief ne peut pas s'afficher ici. Le plateau à plat donne les mêmes informations.");
+  await expect(page.locator(".sans-relief")).toHaveRole("status");
   await expect(page.locator(".plateau2d")).toBeVisible();
-  await jouerALaSouris(page);
+  // Sur un téléphone, la même raison se lit en entier dans le panneau du tour, sans rien pour la couvrir, jusqu'au geste suivant.
+  const consigne = page.locator(".consigne"), raison = (await page.locator(".sans-relief").textContent())!;
+  await expect(consigne).toHaveText(raison);
+  await expect(consigne).toBeInViewport({ ratio: 1 });
+  expect(await consigne.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top + 3, r.bottom - 3].every((y) => e.contains(document.elementFromPoint(r.left + 20, y))); })).toBe(true);
+  await page.locator(".prise.possible").first().click();
+  await expect(consigne).not.toHaveText(raison);
+  await valider(page).click();
   await navigateur.close();
 });
 

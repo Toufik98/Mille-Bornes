@@ -22,9 +22,11 @@ export const dessusDe = (c: Case, iles: Case[]) => Math.min(sol(c, iles), HAUT.b
 /** Angle d'une direction du jeu (0 = est, puis dans le sens des aiguilles d'une montre vu de dessus). */
 export const angle = (dir: number) => (dir * Math.PI) / 3;
 
-/** Balise d'un siège sur une île : toujours la même colonne, du côté du joueur pour rester visible. */
+/** Colonne de l'île qui porte la balise de chaque siège : nord-ouest, nord-est, sud-est, sud-ouest, comme à plat. */
+export const COLONNES = [4, 5, 1, 2];
+/** Balise d'un siège sur une île : toujours la même colonne. */
 export function lieuBalise(c: Case, siege: number): [x: number, z: number] {
-  const [x, z] = centre(c), a = angle(siege);
+  const [x, z] = centre(c), a = angle(COLONNES[siege]!);
   return [x + 0.66 * Math.cos(a), z + 0.66 * Math.sin(a)];
 }
 

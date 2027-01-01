@@ -1,6 +1,6 @@
 /** Formes générées : triangles à facettes, une couleur par sommet. Aucun moteur 3D ici. */
 import type { Case, Tuile } from "../contrat.ts";
-import { angle, CASES, centre, estIle, estPort, HAUT, type Point } from "./geometrie.ts";
+import { angle, CASES, centre, COLONNES, estIle, estPort, HAUT, type Point } from "./geometrie.ts";
 
 export interface Forme { sommets: number[]; normales: number[]; couleurs: number[] }
 type Plan = [x: number, z: number];
@@ -75,8 +75,8 @@ export function terrain(iles: Case[]): Forme {
       pile.colonne(polygone(6, 0.4, x, z), [x, z], -1.7, HAUT.ile, LICHEN, BASALTE_CLAIR, 0.45);
       for (let d = 0; d < 6; d++) {
         const cx = x + 0.55 * Math.cos(angle(d)), cz = z + 0.55 * Math.sin(angle(d));
-        // Les quatre premières colonnes portent les balises : même hauteur partout.
-        const haut = d < 4 ? HAUT.balise : 0.2 + 0.25 * hasard();
+        // Les colonnes qui portent les balises ont toutes la même hauteur.
+        const haut = COLONNES.includes(d) ? HAUT.balise : 0.2 + 0.25 * hasard();
         pile.colonne(polygone(6, 0.315, cx, cz), [cx, cz], -0.5 - 0.8 * hasard(), haut, hasard() < 0.4 ? LICHEN_SOMBRE : LICHEN, d % 2 ? BASALTE : BASALTE_CLAIR, 0.6);
       }
     } else if (estPort(c)) {

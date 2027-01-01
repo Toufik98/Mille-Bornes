@@ -31,14 +31,15 @@ export function repos(vue: Vue, derniere: Case | null = null): Instant {
 /** Mêmes temps que le composeur, qui montre le coup suivant dès que celui-ci a eu le temps d'être vu. */
 const POSE = 300, PAS = 280, BALISE = 250;
 /** Un gain reste lisible pendant que la suite se joue. */
-const ANNONCE = 1100;
+export const ANNONCE = 1100;
 
 interface Scene { evenement: Evenement; debut: number; duree: number }
-export interface Recit { total: number; a(temps: number): Instant }
+export interface Gain { debut: number; annonce: Instant["annonces"][number] }
+export interface Recit { total: number; gains: Gain[]; a(temps: number): Instant }
 
 export function raconter(vue: Vue, evenements: Evenement[]): Recit {
   const scenes: Scene[] = [];
-  const gains: { debut: number; annonce: Instant["annonces"][number] }[] = [];
+  const gains: Gain[] = [];
   let t = 0;
   const ajouter = (evenement: Evenement, debut: number, duree: number) => { scenes.push({ evenement, debut, duree }); };
   const annoncer = (debut: number, sorte: "points" | "elan", siege: number, c: Case, valeur: number) => {
@@ -64,6 +65,7 @@ export function raconter(vue: Vue, evenements: Evenement[]): Recit {
   const final = repos(vue, posee?.case);
   return {
     total,
+    gains,
     a(temps) {
       if (temps >= total) return final;
       const instant: Instant = {

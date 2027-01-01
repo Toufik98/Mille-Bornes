@@ -25,8 +25,8 @@ function placesDesPions(vue: Vue): Point[] {
 export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
   const couche = (classe: string) => svg("g", { class: classe });
   const couches = {
-    ciel: couche("ciel"), tuiles: couche("tuiles"), iles: couche("iles"), liaisons: couche("liaisons"), lettres: couche("lettres"), possibles: couche("possibles"), pions: couche("pions"),
-    balises: couche("balises"), trajet: couche("trajet"), cible: couche("cible"), effets: couche("effets"), prises: couche("prises"),
+    ciel: couche("ciel"), tuiles: couche("tuiles"), iles: couche("iles"), liaisons: couche("liaisons"), possibles: couche("possibles"), pions: couche("pions"),
+    balises: couche("balises"), trajet: couche("trajet"), lettres: couche("lettres"), cible: couche("cible"), effets: couche("effets"), prises: couche("prises"),
   };
   const textes = TEXTES_PLATEAU[langue];
   const racine = svg("svg", { class: "plateau2d", viewBox: "-63.5 -56.5 127 113", "aria-hidden": "true", focusable: "false" }, ...Object.values(couches));
@@ -71,11 +71,10 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
       return svg("g", { transform: place([x + dx * 1.25, y + dy * 1.25]), "data-balise": `${s}:${cle(b)}` },
         svg("circle", { class: "feu", r: 3 }), svg("g", { transform: "scale(.42)" }, silhouette(s, "balise")));
     })));
-    // Un pion couvre le milieu de son île : la lettre passe alors dessous.
     const lettres = lettresDesIles(vue.iles);
     couches.lettres.replaceChildren(...vue.iles.map((ile, i) => {
       const [x, y] = centre(ile);
-      const lettre = svg("text", { class: "lettre", "data-ile": lettres[i]!, "data-ou": cle(ile), x: n(x), y: n(y + (vue.joueurs.some((j) => memeCase(j.case, ile)) ? 9.9 : 2.1)) });
+      const lettre = svg("text", { class: "lettre", "data-ile": lettres[i]!, "data-ou": cle(ile), x: n(x), y: n(y + 2.1) });
       lettre.textContent = lettres[i]!;
       return lettre;
     }));
@@ -117,6 +116,9 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
     ancienne?.classList.remove("remplacee");
     if (pose) couches.tuiles.querySelector(`[data-tuile="${cle(pose.case)}"]`)?.classList.add("remplacee");
     const trajet = preparation?.trajet ?? [];
+    // Un pion, ou son arrivée prévue, couvre le milieu de l'île : la lettre passe au bord, en bas.
+    const occupees = [...vue.joueurs.map((j) => j.case), ...trajet.slice(-1)];
+    vue.iles.forEach((ile, i) => couches.lettres.children[i]!.setAttribute("y", String(n(centre(ile)[1] + (occupees.some((c) => memeCase(c, ile)) ? 9.9 : 2.1)))));
     const points = siege === null ? [] : [vue.joueurs[siege]!.case, ...trajet].map(centre);
     const d = `M${points.map((p) => p.map(n).join(" ")).join("L")}`;
     couches.trajet.replaceChildren(...[

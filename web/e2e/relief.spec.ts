@@ -35,6 +35,17 @@ test("en relief : chargé à la demande, un tour joué sur le plateau, puis reto
   await expect(toile(page)).toBeVisible();
   expect(modules).toHaveLength(1);
 
+  // Mêmes repères qu'à plat : une lettre par île, et les coordonnées du ciel quand la liste est ouverte.
+  const ecrits = page.locator(".scene span");
+  const lettres = async () => (await ecrits.allTextContents()).filter((x) => /^[A-H]$/.test(x)).sort().join("");
+  await expect.poll(lettres).toBe("ABCDEFGH");
+  const liste = page.getByRole("button", { name: "Choisir dans une liste" });
+  await expect(ecrits.filter({ hasText: "," })).toHaveCount(0);
+  await liste.click();
+  await expect(ecrits.filter({ hasText: "," })).toHaveCount(28);
+  await liste.click();
+  await expect(ecrits.filter({ hasText: "," })).toHaveCount(0);
+
   await poser(page);
   await expect(page.locator("#valider")).toBeEnabled({ timeout: 40_000 });
   const coup = page.locator(".journal ol > li").first(), avant = await coup.count() ? await coup.getAttribute("value") : null;
@@ -47,4 +58,41 @@ test("en relief : chargé à la demande, un tour joué sur le plateau, puis reto
   await expect(toile(page)).toHaveCount(0);
   await expect(page.locator(".plateau2d")).toBeVisible();
   await monTour(page).waitFor();
+});
+
+test("en relief, texte de 32 px, 360 × 740 : boutons séparés, lettres et gains entiers", async ({ playwright }) => {
+  test.setTimeout(90_000);
+  const navigateur = await playwright.chromium.launch({ args: ["--enable-unsafe-swiftshader", "--blink-settings=defaultFontSize=32"] });
+  const page = await (await navigateur.newContext({ baseURL: test.info().project.use.baseURL, locale: "fr-FR", viewport: { width: 360, height: 740 } })).newPage();
+  await page.goto("./");
+  await page.locator("#equipage").selectOption("cormoran"); // un des noms les plus larges
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await monTour(page).waitFor();
+  await page.getByRole("button", { name: "Plateau en relief" }).click();
+  await expect.poll(async () => (await page.locator(".scene span").allTextContents()).filter((x) => /^[A-H]$/.test(x)).length).toBe(8);
+  const [a, b] = [(await page.getByRole("button", { name: /^Vue/ }).boundingBox())!, (await page.getByRole("button", { name: "Plateau à plat" }).boundingBox())!];
+  expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+  /** Étiquettes qui sortent du plateau par le côté, relevées à chaque image jusqu'à la fin du coup. */
+  await page.evaluate(() => {
+    const vues = new Set<string>(), dehors = new Set<string>();
+    Object.assign(window, { vues, dehors });
+    const relever = () => {
+      for (const e of document.querySelectorAll(".scene span")) {
+        const r = e.getBoundingClientRect();
+        vues.add(e.textContent!);
+        if (/^[A-H]$|\+/.test(e.textContent!) && (r.left < -0.5 || r.right > innerWidth + 0.5)) dehors.add(e.textContent!);
+      }
+      requestAnimationFrame(relever);
+    };
+    requestAnimationFrame(relever);
+  });
+  await page.locator("#ouvrir-listes").click();
+  await page.locator("#case").selectOption({ index: 1 });
+  await expect(page.locator("#valider")).toBeEnabled({ timeout: 40_000 });
+  await page.locator("#valider").click();
+  const lu = (nom: string) => page.evaluate((n) => [...(window as unknown as Record<string, Set<string>>)[n]!], nom);
+  await expect.poll(async () => (await lu("vues")).some((x) => x === "Cormoran (vous) : +2 élan"), { timeout: 40_000 }).toBe(true);
+  await page.waitForTimeout(300); // le temps de placer le gain
+  expect(await lu("dehors")).toEqual([]);
+  await navigateur.close();
 });

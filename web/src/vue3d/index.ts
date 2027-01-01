@@ -7,7 +7,7 @@ import { designe } from "./choix.ts";
 import { SOMBRE } from "./formes.ts";
 import { rangerGains } from "./etiquettes.ts";
 import { CASES, centre, dessusDe, estIle, estPort, lieuLettre, type Point } from "./geometrie.ts";
-import { type Instant, raconter, type Recit, repos } from "./recit.ts";
+import { ANNONCE, type Gain, type Instant, raconter, type Recit, repos } from "./recit.ts";
 import { creerScene, type Peindre } from "./scene.ts";
 import { TEXTES_3D } from "./textes.ts";
 import { ouvrirRendu, type Rendu } from "./trois.ts";
@@ -18,12 +18,13 @@ const TOUCHER_PX = 9, TOUCHER_MS = 600;
 /** Un coût affiché désigne sa case, même si un relief passe devant elle. */
 const ETIQUETTE_PX = 14;
 
-/** Chaque sorte d'étiquette a sa forme : lettre carrée et claire, coordonnées petites, coût rond, gain allongé. */
-const COMMUN = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", font: "700 .875rem/1.5 system-ui, sans-serif" };
+/** Le texte suit la taille choisie par la personne, sans jamais cacher le plateau : `vmin` le borne.
+ *  Chaque sorte d'étiquette a sa forme : lettre carrée et claire, coordonnées petites, coût rond, gain allongé. */
+const COMMUN = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", font: "700 min(.875rem, 4.5vmin)/1.5 system-ui, sans-serif" };
 const SOMBRES = { ...COMMUN, padding: "0 .4em", borderRadius: "1em", color: "#fff", background: SOMBRE };
 const STYLES = {
-  lettre: { ...COMMUN, fontSize: ".8125rem", lineHeight: "1.15", minWidth: "1.25em", textAlign: "center", borderRadius: ".2em", color: SOMBRE, background: "#f4f7f8", boxShadow: `0 0 0 1.5px ${SOMBRE}` },
-  coordonnees: { ...SOMBRES, fontSize: ".6875rem", fontWeight: "400", padding: "0 .3em" },
+  lettre: { ...COMMUN, fontSize: "min(.8125rem, 4.2vmin)", lineHeight: "1.15", minWidth: "1.25em", textAlign: "center", borderRadius: ".2em", color: SOMBRE, background: "#f4f7f8", boxShadow: `0 0 0 1.5px ${SOMBRE}` },
+  coordonnees: { ...SOMBRES, fontSize: "min(.6875rem, 3.6vmin)", fontWeight: "400", padding: "0 .3em" },
   cout: SOMBRES,
   gain: SOMBRES,
 };
@@ -38,7 +39,9 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
   const bande = el("div", {}, changer), racine = el("div", {}, bande, scene);
   // La politique de sécurité interdit les attributs style ; ces affectations, elles, sont permises.
   Object.assign(bande.style, { padding: ".4rem .5rem", fontSize: ".875rem" });
-  Object.assign(scene.style, { position: "relative", overflow: "hidden", aspectRatio: "1.06", maxHeight: "72svh", width: "100%" });
+  // La page fixe la taille du cadre ; la scène prend toute la hauteur que le bouton laisse.
+  Object.assign(racine.style, { position: "absolute", inset: "0", display: "flex", flexDirection: "column" });
+  Object.assign(scene.style, { position: "relative", overflow: "hidden", flex: "1", minHeight: "0" });
   Object.assign(toile.style, { position: "absolute", inset: "0", width: "100%", height: "100%", display: "block" });
   Object.assign(etiquettes.style, { position: "absolute", inset: "0", pointerEvents: "none" });
   conteneur.append(racine);
@@ -54,6 +57,8 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
   let detruit = false, attendue = 0, dessus = matchMedia("(pointer: coarse)").matches, bougee = false;
   let situation: Situation | null = null, derniere: Case | null = null, preparation: Preparation | null = null, reperes: Reperes = { viser: null, coordonnees: false }, peindre: Peindre | null = null;
   let recit: (Recit & { debut: number | null }) | null = null;
+  /** Gains du coup d'avant, à l'heure de la page : ils restent lisibles pendant que le coup suivant se joue. */
+  let restes: Gain[] = [];
   let notes: (Note & { noeud: HTMLElement; x: number; y: number; demi: number; haut: number })[] = [], notesMontrees = "";
 
   function demander(): void {
@@ -62,15 +67,20 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
   function image(maintenant: number): void {
     attendue = 0;
     if (!rendu || !situation) return;
-    if (recit) {
-      recit.debut ??= maintenant;
-      const temps = maintenant - recit.debut;
-      if (temps >= recit.total) { recit = null; composer(repos(situation.vue, derniere)); } else { composer(recit.a(temps)); demander(); }
+    if (recit || restes.length) {
+      if (recit) recit.debut ??= maintenant;
+      if (recit && maintenant - recit.debut! >= recit.total) recit = null;
+      restes = restes.filter((g) => maintenant < g.debut + ANNONCE);
+      const instant = recit ? recit.a(maintenant - recit.debut!) : repos(situation.vue, derniere);
+      composer({ ...instant, annonces: [...restes.filter((g) => maintenant >= g.debut).map((g) => g.annonce), ...instant.annonces] });
+      if (recit || restes.length) demander();
     }
     rendu.image();
     const [bx, bz] = rendu.versLeBas();
     for (const note of notes) {
-      const { sorte, ou, bas, haut } = note, [x, y] = rendu.projeter([ou[0] + bx * bas, ou[1], ou[2] + bz * bas]);
+      const { sorte, ou, bas, haut, demi } = note, [px, y] = rendu.projeter([ou[0] + bx * bas, ou[1], ou[2] + bz * bas]);
+      // Une lettre au bord du plateau reste entière, filet compris.
+      const x = sorte === "lettre" ? Math.max(demi + 2, px) : px;
       // Un gain se place au-dessus de l'équipage qui l'obtient.
       Object.assign(note, { x, y: sorte === "gain" ? y - haut : y });
     }
@@ -178,7 +188,12 @@ export const creerPlateau3d: FabriquePlateau = (conteneur, langue, gestes) => {
       // Les îles ne changent pas pendant une partie.
       peindre ??= creerScene(rendu, nouvelle.vue.iles);
       // Même état : le coup en train de se jouer continue, la préparation s'affiche par-dessus.
-      if (situation?.seq !== nouvelle.seq) recit = derniere = null;
+      if (situation?.seq !== nouvelle.seq) {
+        // Un saut dans la relecture, lui, n'a plus rien à voir avec les gains affichés.
+        const debut = recit?.debut;
+        restes = debut != null && nouvelle.seq === situation!.seq + 1 ? [...restes, ...recit!.gains.map((g) => ({ ...g, debut: debut + g.debut }))] : [];
+        recit = derniere = null;
+      }
       situation = nouvelle;
       preparation = coup;
       reperes = ajouts;

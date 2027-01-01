@@ -22,7 +22,7 @@ const fr = {
   tourner: ["Tourner le vent vers la gauche", "Tourner le vent vers la droite"],
   annuler: "Annuler",
   partir: "Poser et partir",
-  rester: (gain: number) => `Poser et rester : élan +${gain} au plus`,
+  rester: (gain: number) => `Poser et rester\u00a0: élan +${gain} au plus`,
   listes: "Choisir dans une liste",
   choisir: "Choisir…",
   destination: "Destination",

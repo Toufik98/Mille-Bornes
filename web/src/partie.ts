@@ -4,7 +4,7 @@ import type { MessageRefus } from "./contrat.ts";
 import { ecrire, el, remplir } from "./dom.ts";
 import { Etat } from "./etat.ts";
 import { conseiller } from "./guide.ts";
-import { type EtatLiaison, lancerPartie, Liaison, Refus } from "./liaison.ts";
+import { creerPartie, type EtatLiaison, lancerPartie, Liaison, Refus } from "./liaison.ts";
 import { noterPlace, oublierPlace } from "./memoire.ts";
 import { direCoup, direRefus } from "./textes.ts";
 import type { FabriqueVue, VuePlateau } from "./vue.ts";
@@ -194,11 +194,30 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
     const recherche = `?relecture=${relecture}`;
     remplir(corps,
       el("p", { class: "resultat" }, gagnants.includes(siege) && gagnants.length === 1 ? t.gagne : t.gagnant(gagnants.map((g) => nomsDesSieges(page, vue, siege)[g]!))),
-      relecture && el("p", {}, el("a", { href: page.adresse(recherche), class: "bouton principal", onclick: suivre(page, recherche) }, t.revoir)),
+      el("div", { class: "choix suites" },
+        el("button", { type: "button", class: "principal", id: "rejouer", onclick: () => void rejouer() }, etat.salon?.mode === "salon" ? t.nouveauSalon : t.rejouer),
+        relecture && el("a", { href: page.adresse(recherche), class: "bouton", onclick: suivre(page, recherche) }, t.revoir),
+        el("a", { href: page.adresse(""), class: "bouton", onclick: suivre(page, "") }, t.accueil)),
       relecture && lienACopier(page, "lien-relecture", t.lienRelecture, recherche),
-      el("p", {}, el("a", { href: page.adresse(""), onclick: suivre(page, "") }, t.accueil)),
       plateau, scores, el("section", { class: "journal" }, el("h2", {}, t.journal), dernierCoup, journal));
     creerPlateau();
+  }
+
+  /** Mêmes réglages et même équipage. Après la partie guidée, la suite est une partie seul contre l'automate facile ; à plusieurs, un salon à partager. */
+  async function rejouer(): Promise<void> {
+    const bouton = corps.querySelector<HTMLButtonElement>("#rejouer")!;
+    bouton.disabled = true;
+    ecrire(alerte, "");
+    const { mode, niveau } = etat.salon!;
+    try {
+      const place = await creerPartie({ jeton: page.jeton, equipage: etat.partie!.vue.joueurs[etat.partie!.siege]!.equipage,
+        ...(mode === "salon" ? { mode } : { mode: "solo", niveau: niveau ?? "facile" }) });
+      noterPlace(page.memoire, place.code);
+      page.aller(`?salon=${place.code}`);
+    } catch (erreur) {
+      bouton.disabled = false;
+      ecrire(alerte, direRefus(t, erreur instanceof Refus ? erreur.code : "autre"));
+    }
   }
 
   const horloge = setInterval(battre, 500);

@@ -21,9 +21,10 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
   const cadre = el("div", { class: "plateau" });
   const mots = el("div");
   const bascule = el("button", { type: "button", class: "bascule", hidden: !relief, onclick: () => void basculer(!enRelief) }, p.relief);
+  const sansRelief = el("p", { class: "sans-relief", role: "status" });
   const composeur = new Composeur(t, p, commandes, () => montrerPlateau());
   conteneur.classList.add("vue");
-  remplir(conteneur, equipages, el("div", { class: "scene" }, cadre, bascule), composeur.racine, el("details", { class: "mots" }, el("summary", {}, p.mots), mots));
+  remplir(conteneur, equipages, el("div", { class: "scene" }, cadre, bascule, sansRelief), composeur.racine, el("details", { class: "mots" }, el("summary", {}, p.mots), mots));
 
   const calme = matchMedia("(prefers-reduced-motion: reduce)");
   let plateau: Plateau;
@@ -35,7 +36,7 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
   let file: { situation: Situation; evenements: Evenement[] | null }[] = [];
   let minuterie: ReturnType<typeof setTimeout> | undefined;
 
-  const gestes = { toucher: (c: Case) => composeur.toucher(c), abandonner: () => void basculer(false) };
+  const gestes = { toucher: (c: Case) => composeur.toucher(c), abandonner: () => { void basculer(false); ecrire(sansRelief, p.sansRelief); } };
   const poserPlateau = (fabrique: FabriquePlateau) => {
     plateau?.detruire();
     remplir(cadre);
@@ -48,6 +49,7 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
 
   async function basculer(vers: boolean): Promise<void> {
     const moi = ++demande;
+    ecrire(sansRelief, "");
     memoire.ecrire("plateau", vers ? "3d" : "2d");
     if (vers && relief) {
       bascule.disabled = true;
@@ -57,7 +59,7 @@ export const creerJeu = (langue: Langue, memoire: Memoire, relief: string | null
         enRelief = true;
         poserPlateau(creerPlateau3d);
       } catch {
-        if (!detruit && moi === demande) { enRelief = false; poserPlateau(creerPlateau2d); }
+        if (!detruit && moi === demande) { enRelief = false; poserPlateau(creerPlateau2d); ecrire(sansRelief, p.sansRelief); }
       } finally {
         bascule.disabled = false;
       }

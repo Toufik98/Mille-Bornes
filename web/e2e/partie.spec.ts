@@ -248,6 +248,13 @@ for (const [nom, options, agir] of [
     });
     expect(await page.locator(".equipages [aria-current]").count()).toBeLessThanOrEqual(1);
     expect(await debordement(page)).toBeLessThanOrEqual(0);
+    // Rejouer : une autre partie, avec le même équipage, sans repasser par l'accueil.
+    const moi = (await page.locator(".equipages .nom").allTextContents()).find((x) => x.includes("(vous)"));
+    const fini = page.url();
+    await agir(page.getByRole("button", { name: "Rejouer" }));
+    await expect(dire(page)).toContainText("sur 16");
+    expect(page.url()).not.toBe(fini);
+    expect(await page.locator(".equipages .nom").allTextContents()).toContain(moi);
     expect(erreurs).toEqual([]);
     await contexte.close();
   });
@@ -466,6 +473,45 @@ test("îles par leur lettre, coordonnées seulement quand la liste est ouverte",
   await expect(ciel).toBeVisible();
   await page.getByRole("button", { name: "Choisir dans une liste" }).click();
   await expect(ciel).toBeHidden();
+});
+
+test("gains sur une même île : l'un sous l'autre, entiers, et l'élan d'une autre forme", async ({ page }) => {
+  await page.goto("./");
+  const vu = await page.evaluate(async () => {
+    const { creerPlateau2d } = await import(new URL("app/vue2d/index.js", document.baseURI).href);
+    const cadre = document.createElement("div");
+    document.querySelector("main")!.replaceChildren(cadre);
+    const plateau = creerPlateau2d(cadre, "fr", { toucher() {}, abandonner() {} });
+    const resultats = [];
+    let seq = 0;
+    for (const ile of [[3, 0], [-3, 0], [1, -3], [-1, 3]]) {
+      const joueurs = [0, 1, 2, 3].map(() => ({ case: ile, balises: [ile], liaisons: [] }));
+      plateau.montrer({ seq: seq += 5, siege: null, vue: { iles: [ile], tuiles: [], poses: [], offre: [], actif: 0, joueurs } }, null, { viser: null, coordonnees: false });
+      plateau.animer([{ type: "pas", siege: 0, de: [0, 0], vers: ile, cout: 0, energie: 0 }, ...[3, 1, 1, 1].map((points, siege) => ({ type: "balise", siege, case: ile, points }))]);
+      for (const a of cadre.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 1200; }
+      const svg = cadre.querySelector("svg")!.getBoundingClientRect();
+      const boites = [...cadre.querySelectorAll(".gain rect")].map((r) => r.getBoundingClientRect());
+      resultats.push({ nombre: boites.length, entiers: boites.every((b) => b.left >= svg.left && b.right <= svg.right && b.top >= svg.top && b.bottom <= svg.bottom),
+        separes: boites.every((a, i) => boites.every((b, j) => i === j || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5)) });
+    }
+    plateau.animer([{ type: "conserve", siege: 0, gain: 2, energie: 2 }]);
+    return { resultats, elan: cadre.querySelector(".elan-gagne text")?.textContent, points: cadre.querySelector(".gain text")!.textContent };
+  });
+  expect(vu).toEqual({ resultats: Array(4).fill({ nombre: 4, entiers: true, separes: true }), elan: "élan +2", points: "+3 pts" });
+});
+
+test("sans WebGL, le bouton du relief dit pourquoi rien ne change", async ({ playwright }) => {
+  const navigateur = await playwright.chromium.launch({ args: ["--disable-3d-apis"] });
+  const page = await nouvelle(navigateur);
+  await page.goto("./");
+  test.skip(await page.locator("script[data-relief]").count() === 0, "page construite sans la vue en relief");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await monTour(page).waitFor();
+  await page.getByRole("button", { name: "Plateau en relief" }).click();
+  await expect(page.locator(".sans-relief")).toHaveText("Le plateau en relief ne peut pas s'afficher ici. Le plateau à plat donne les mêmes informations.");
+  await expect(page.locator(".plateau2d")).toBeVisible();
+  await jouerALaSouris(page);
+  await navigateur.close();
 });
 
 test("vue en relief : absente tant qu'elle n'est pas livrée, puis chargée à la demande, et retour à plat si elle abandonne", async ({ page }) => {

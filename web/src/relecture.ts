@@ -1,5 +1,5 @@
 /** Partie finie, revue coup par coup avec la même vue que la partie. */
-import { type Ecran, direTour, nomsDesSieges, type Page, tableauDesScores } from "./communs.ts";
+import { type Ecran, nomsDesSieges, type Page, tableauDesScores } from "./communs.ts";
 import type { Relecture } from "./contrat.ts";
 import { ecrire, el, remplir } from "./dom.ts";
 import { lireRelecture, Refus } from "./liaison.ts";
@@ -39,7 +39,7 @@ export function ouvrirRelecture(racine: HTMLElement, page: Page, id: string, cre
       const etape = ici ? partie.etapes[ici - 1]! : null;
       const vue = etape?.vue ?? partie.depart;
       const noms = nomsDesSieges(page, vue, null);
-      ecrire(etat, `${t.etape(ici, total)}. ${vue.fin ? t.gagnant(vue.fin.gagnants.map((g) => noms[g]!)) : direTour(t, vue, partie.regles)}`);
+      ecrire(etat, `${t.etape(ici, total)}.${vue.fin ? ` ${t.gagnant(vue.fin.gagnants.map((g) => noms[g]!))}` : ""}`);
       ecrire(coup, etape ? direCoup(t, etape.evenements, noms, (ici - 1) % vue.joueurs.length, etape.origine, vue.iles) : "");
       remplir(scores, tableauDesScores(page, vue, noms, null));
       // aria-disabled plutôt que disabled : le bouton qu'on vient d'activer garde le focus.

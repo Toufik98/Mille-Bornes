@@ -17,7 +17,8 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
   const etat = new Etat();
   let vuePlateau: VuePlateau | null = null;
   let ecran: "salon" | "partie" | "fin" | null = null;
-  let guidee = true;
+  /** L'explication passée le reste après un rechargement de cette partie. */
+  let guidee = page.memoire.lire("guide") !== code;
   let prevenu = false;
 
   const titre = el("h1", { tabindex: -1 }, t.titre);
@@ -159,7 +160,7 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
       }
       if ((conseil?.texte ?? "") !== (lecon.firstChild?.textContent ?? "")) {
         remplir(lecon, ...(conseil ? [el("p", { role: "status" }, conseil.texte),
-          el("button", { type: "button", onclick: () => { guidee = false; afficher(); titre.focus(); } }, t.guide.passer)] : []));
+          el("button", { type: "button", onclick: () => { guidee = false; page.memoire.ecrire("guide", code); afficher(); titre.focus(); } }, t.guide.passer)] : []));
       }
       battre();
     }
@@ -195,7 +196,7 @@ export function ouvrirPartie(racine: HTMLElement, page: Page, code: string, cree
     remplir(corps,
       el("p", { class: "resultat" }, gagnants.includes(siege) && gagnants.length === 1 ? t.gagne : t.gagnant(gagnants.map((g) => nomsDesSieges(page, vue, siege)[g]!))),
       el("div", { class: "choix suites" },
-        el("button", { type: "button", class: "principal", id: "rejouer", onclick: () => void rejouer() }, etat.salon?.mode === "salon" ? t.nouveauSalon : t.rejouer),
+        el("button", { type: "button", class: "principal", id: "rejouer", onclick: () => void rejouer() }, { solo: t.rejouer, guide: t.vraiePartie, salon: t.nouveauSalon }[etat.salon!.mode]),
         relecture && el("a", { href: page.adresse(recherche), class: "bouton", onclick: suivre(page, recherche) }, t.revoir),
         el("a", { href: page.adresse(""), class: "bouton", onclick: suivre(page, "") }, t.accueil)),
       relecture && lienACopier(page, "lien-relecture", t.lienRelecture, recherche),

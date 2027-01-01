@@ -260,6 +260,17 @@ for (const [nom, options, agir] of [
   });
 }
 
+test("après la partie guidée, le bouton propose une vraie partie", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie guidée" }).click();
+  await jusquALaFin(page, () => jouerALaSouris(page));
+  const fini = page.url();
+  await page.getByRole("button", { name: "Jouer une vraie partie" }).click();
+  await monTour(page).waitFor();
+  expect(page.url()).not.toBe(fini);
+  await expect(page.locator(".lecon")).toBeHidden();
+});
+
 test("tout s'annule avant de valider, et rien ne part avant", async ({ page }) => {
   const coups: unknown[] = [];
   page.on("websocket", (ws) => ws.on("framesent", (f) => { if (JSON.parse(String(f.payload)).type === "coup") coups.push(f.payload); }));
@@ -269,7 +280,7 @@ test("tout s'annule avant de valider, et rien ne part avant", async ({ page }) =
   const posee = page.locator(".posee .signe").first();
   await expect(page.locator("#annuler")).toBeDisabled();
   await page.locator('[data-case="0,0"]').click({ force: true }); // le Port : refusé, sans rien changer
-  await expect(page.locator(".consigne")).toHaveText("On ne peut pas poser de vent ici. Touchez une case éclairée.");
+  await expect(page.locator(".consigne")).toHaveText("Le Port ne reçoit pas de vent. Touchez une case éclairée.");
   await page.locator('[data-case="1,0"]').click();
   await expect(page.locator(".posee .dalle > g")).toHaveAttribute("transform", "rotate(0)");
   await page.getByRole("button", { name: "Tourner le vent vers la droite" }).click();
@@ -456,6 +467,9 @@ test("partie guidée : la case à viser suit les gestes, et rester trois fois ne
   }
   await page.getByRole("button", { name: "Passer l'explication" }).click();
   await expect(cible).toHaveCount(0);
+  await page.reload();
+  await monTour(page).waitFor();
+  await expect(page.locator(".lecon")).toBeHidden(); // passée une fois, passée pour toute la partie
 });
 
 test("îles par leur lettre, coordonnées seulement quand la liste est ouverte", async ({ page }) => {
@@ -512,6 +526,28 @@ test("sans WebGL, le bouton du relief dit pourquoi rien ne change", async ({ pla
   await expect(page.locator(".plateau2d")).toBeVisible();
   await jouerALaSouris(page);
   await navigateur.close();
+});
+
+test("pose refusée : la raison, d'après ce qu'on voit sur la case", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie guidée" }).click();
+  await jouerLeTourGuide(page, "1,0", 0, "3,0");
+  await expect(dire(page)).toContainText("Tour 3 ");
+  await monTour(page).waitFor();
+  for (const [ou, raison] of [["0,0", "Le Port"], ["1,2", "Une île"], ["3,0", "Une île"], ["1,-1", "Un vent vient d'être posé ici"]]) {
+    await page.locator(`.prise[data-case="${ou}"]`).click();
+    await expect(page.locator(".consigne")).toContainText(raison!);
+  }
+});
+
+test("sans script : pas de « Chargement… » qui ne finira jamais", async ({ browser }) => {
+  const contexte = await browser.newContext({ baseURL: test.info().project.use.baseURL, javaScriptEnabled: false });
+  const page = await contexte.newPage();
+  await page.goto("./");
+  await expect(page.locator("noscript p")).toHaveText("Rafalune a besoin de JavaScript."); // getByText ne lit pas noscript
+  await expect(page.locator("noscript p")).toBeVisible();
+  await expect(page.locator("#attente")).toBeHidden();
+  await contexte.close();
 });
 
 test("vue en relief : absente tant qu'elle n'est pas livrée, puis chargée à la demande, et retour à plat si elle abandonne", async ({ page }) => {

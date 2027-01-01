@@ -5,6 +5,7 @@ const ouvrir = async (navigateur: Browser, [width, height]: readonly [number, nu
   const contexte = await navigateur.newContext({ baseURL: test.info().project.use.baseURL, locale: "fr-FR", viewport: { width, height }, hasTouch: true });
   const page = await contexte.newPage();
   await page.goto(langue === "en" ? "en/" : "./");
+  await page.locator("#equipage").selectOption("albatros"); // le nom le plus large, au lieu d'un nom au hasard
   const nom = langue === "fr" ? depart : depart === "Jouer" ? "Play" : "Guided game";
   await page.getByRole("button", { name: nom, exact: true }).click();
   await page.locator(".composeur[data-actif=true]").waitFor();
@@ -47,6 +48,29 @@ for (const taille of [[740, 360], [844, 390], [915, 412], [932, 430], [720, 450]
       await page.context().close();
     });
   }
+}
+
+for (const taille of [[320, 568], [360, 640], [360, 740]] as const) {
+  test(`téléphone ${taille.join(" × ")} : 37 cases sans défiler, plateau immobile pendant le tour, tableau entier en anglais`, async ({ browser }) => {
+    const page = await ouvrir(browser, taille, "Jouer", "en");
+    expect(await touchables(page)).toBe(37);
+    expect(await defauts(page)).toEqual(AUCUN);
+    const haut = () => page.evaluate(() => document.querySelector(".plateau2d")!.getBoundingClientRect().top);
+    const depart = await haut();
+    await page.locator(".prise.possible").first().tap();
+    await expect(page.locator("#valider")).toBeEnabled();
+    expect(await haut()).toBe(depart);
+    if (await page.locator(".lueur").count()) {
+      const ou = await page.locator("#destination option").first().textContent();
+      const lettre = /island ([A-H])/.exec(ou!)?.[1], ciel = /(-?\d), (-?\d)/.exec(ou!);
+      const c = lettre ? await page.locator(`[data-ile="${lettre}"]`).getAttribute("data-ou") : `${ciel![1]},${ciel![2]}`;
+      await page.locator(`.prise[data-case="${c}"]`).tap();
+      await expect(page.locator(".bilan")).toContainText("Cost");
+      expect(await haut()).toBe(depart);
+    }
+    expect(await page.evaluate(() => { const s = document.querySelector(".scores")!; return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
+    await page.context().close();
+  });
 }
 
 for (const [police, taille] of [[32, [360, 740]], [24, [360, 740]], [32, [1440, 900]], [32, [768, 1024]]] as const) {

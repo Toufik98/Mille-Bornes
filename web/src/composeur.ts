@@ -123,7 +123,7 @@ function decrireEquipage({ vue, regles, noms }: Situation, siege: number, p: Tex
   const { score, energie } = vue.joueurs[siege]!;
   return el("li", { "aria-current": siege === vue.actif && "true" },
     el("span", { class: "lecteur" }, p.equipage(noms[siege]!, score.total, energie, regles.energie_max)),
-    el("span", { class: "fiche", "aria-hidden": "true" }, iconeEquipage(siege), el("span", { class: "nom" }, noms[siege]!),
+    el("span", { class: "fiche", "aria-hidden": "true" }, iconeEquipage(siege), el("span", { class: "nom" }, noms[siege]!), el("span", { class: "mot-elan" }, p.elan),
       el("span", { class: "points" }, el("b", {}, String(score.total)), ` ${p.points}`),
       el("span", { class: "elan" }, ...Array.from({ length: regles.energie_max }, (_, i) => el("i", { class: i < energie && "plein" })))));
 }
@@ -256,12 +256,18 @@ class Composeur {
     if (!this.#jouable) return;
     if (!this.#ou) {
       if (this.#s!.vue.poses.some((x) => memeCase(x, c))) this.#poser(c);
-      else ecrire(this.#consigne, this.#p.consigne.poseInterdite);
+      else ecrire(this.#consigne, this.#raison(c));
     } else if (this.#reponse) {
       const vers = this.#reponse.atteignables.find((a) => memeCase(a.case, c));
       if (vers) this.#aller(vers.par);
       else ecrire(this.#consigne, this.#p.consigne.loin);
     }
+  }
+
+  /** Pourquoi le serveur ne propose pas cette case : ce qu'on y voit, ou à défaut le tour d'avant. */
+  #raison(c: Case): string {
+    const { vue } = this.#s!, { refusee } = this.#p.consigne;
+    return c[0] === 0 && c[1] === 0 ? refusee.port : estIle(vue, c) ? refusee.ile : vue.joueurs.some((j) => memeCase(j.case, c)) ? refusee.equipage : refusee.recente;
   }
 
   /** Au clavier, les listes remplacent le plateau ; elles restent ouvertes d'un tour à l'autre. */

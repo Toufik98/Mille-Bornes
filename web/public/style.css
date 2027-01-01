@@ -144,7 +144,8 @@ form button { display: block; margin-top: .5rem; }
 @media (max-width: 59.99rem) and (max-aspect-ratio: 1199/1000) and (max-height: 50rem) {
   .lecon:not(:empty) ~ .vue { display: flex; flex-direction: column; }
   .lecon:not(:empty) ~ .vue > :is(.equipages, .mots) { order: 1; }
-  .corps > .lecon p { margin: 0; font-size: .875rem; line-height: 1.3; } .corps > .lecon { padding-block: .25rem; } .lecon:not(:empty) ~ .vue #valider { min-height: 2.75rem; }
+  .corps > .lecon p { margin: 0; font-size: .875rem; line-height: 1.3; } .corps > .lecon { padding-block: .25rem; } .lecon:not(:empty) ~ .vue #valider { min-height: 2.75rem; font-size: .875rem; } .lecon:not(:empty) ~ .vue .composeur { padding-block: .25rem; }
+  .lecon:not(:empty) ~ .vue .vents label { padding-block: .1rem; font-size: .75rem; } .lecon:not(:empty) ~ .vue .vents .icone-tuile { width: 2.1rem; height: 2.1rem; }
   .lecon:not(:empty) ~ .vue > .scene .plateau2d { max-height: max(18rem, calc(100svh - 22.25rem)); }
   /* Pas de place pour la bande : le bouton passe aussi sous les choix. */
   .lecon:not(:empty) ~ .vue > .scene:has(> .plateau:not(.relief)) { display: contents; }
@@ -177,6 +178,7 @@ form button { display: block; margin-top: .5rem; }
   :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .bascule { position: static; justify-self: start; }
   :is([data-ecran=partie], [data-ecran=fin], [data-ecran=relecture]) .composeur { position: static; margin-inline: 0; padding-inline: 0; border: 0; }
   .vents label { font-size: .75rem; } .tourner { width: 2.75rem; } .composeur .reglages, .vents { gap: .2rem; }
+  .etat .tour, .composeur .dit, .actions button { font-size: .875rem; } .composeur { padding-block: .25rem; } #valider { min-height: 2.75rem; } .corps > .lecon { padding-block: .25rem; } .corps > .lecon p { font-size: .875rem; line-height: 1.3; }
   .lecon:not(:empty) ~ .vue > :is(.equipages, .bascule, .mots), .lecon:not(:empty) ~ .vue > .scene > .bascule, .lecon:not(:empty) ~ :is(.scores, .journal) { order: 1; }
 }
 /* --- Accueil --- */
@@ -209,4 +211,4 @@ form button { display: block; margin-top: .5rem; }
   [data-ecran=accueil] > * { grid-column: 1; } [data-ecran=accueil] .exemple { grid-column: 2; grid-row: 1 / span 8; margin: 0; border-radius: 1rem; } .exemple .plateau2d { max-height: 80vh; }
   [data-ecran=accueil] h1 { font-size: 3.5rem; } .accroche { font-size: 1.25rem; margin-bottom: 1rem; }
 }
-@media (max-width: 21.5rem) { .scores tbody th { font-size: .75rem; } .points { font-size: 0; } .points b { font-size: 1rem; } .vents label { font-size: .75rem; } .tourner { width: 2.75rem; } .composeur .reglages, .vents { gap: .2rem; } }
+@media (max-width: 21.5rem) { .scores tbody td { font-size: .75rem; } .scores tbody th { font-size: .6875rem; } .points { font-size: 0; } .points b { font-size: 1rem; } .vents label { font-size: .75rem; } .tourner { width: 2.75rem; } .composeur .reglages, .vents { gap: .2rem; } }

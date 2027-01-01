@@ -1,5 +1,5 @@
 /** Textes du plateau, du composeur et du premier écran. Aucun nombre des règles ici : ils sont lus dans la partie. */
-import type { Langue } from "./contrat.ts";
+import type { Langue, Tuile } from "./contrat.ts";
 
 const fr = {
   consigne: {
@@ -28,6 +28,8 @@ const fr = {
   destination: "Destination",
   option: (ou: string, cout: number) => `${ou}, coût ${cout}`,
   yAller: "Y aller",
+  /** Où couper un nom long si la police est trop large pour son bouton. */
+  nomCourt: { tourbillon: "Tour\u00adbillon" } as Partial<Record<Tuile, string>>,
   equipage: (nom: string, points: number, elan: number, max: number) => `${nom}, points : ${points}, élan : ${elan} sur ${max}`,
   points: "pts",
   elan: "élan",
@@ -68,12 +70,13 @@ const en: typeof fr = {
   tourner: ["Turn the wind left", "Turn the wind right"],
   annuler: "Undo",
   partir: "Place and go",
-  rester: (gain) => `Place and stay: momentum +${gain} at most`,
+  rester: (gain) => `Place and stay: up to +${gain} momentum`,
   listes: "Choose from a list",
   choisir: "Choose…",
   destination: "Destination",
   option: (ou, cout) => `${ou}, cost ${cout}`,
   yAller: "Go there",
+  nomCourt: { tourbillon: "Whirl\u00adwind" },
   equipage: (nom, points, elan, max) => `${nom}, points: ${points}, momentum: ${elan} of ${max}`,
   elan: "momentum",
   points: "pts",

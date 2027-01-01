@@ -1,5 +1,9 @@
 /** Formats de la recette : plateau entier et choix utilisables, en paysage, à 200 % et avec un texte agrandi. */
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { TEXTES_PLATEAU } from "../src/textesplateau.ts";
+
+/** Nom du Tourbillon tel que le jeu l'écrit, avec sa coupe possible. */
+const LE_PLUS_LONG = { fr: TEXTES_PLATEAU.fr.nomCourt.tourbillon!, en: TEXTES_PLATEAU.en.nomCourt.tourbillon! };
 
 const ouvrir = async (navigateur: Browser, [width, height]: readonly [number, number], depart: "Jouer" | "Partie guidée", langue: "fr" | "en" = "fr"): Promise<Page> => {
   const contexte = await navigateur.newContext({ baseURL: test.info().project.use.baseURL, locale: "fr-FR", viewport: { width, height }, hasTouch: true });
@@ -18,10 +22,10 @@ const touchables = (page: Page) => page.evaluate(() => [...document.querySelecto
 }).length);
 const largeurDeCase = (page: Page) => page.evaluate(() => document.querySelector(".prise")!.getBoundingClientRect().width);
 /** Commandes qui sortent de l'écran par le côté ou qui se recouvrent, et pixels de défilement horizontal. */
-const defauts = (page: Page) => page.evaluate(() => {
+const defauts = (page: Page) => page.evaluate((longs) => {
   // Les vents offerts sont tirés au sort : mesurer toujours avec le nom le plus long, sur les trois.
   const noms = [...document.querySelectorAll(".vents span")], lus = noms.map((e) => e.textContent);
-  for (const e of noms) e.textContent = document.documentElement.lang === "fr" ? "Tourbillon" : "Whirlwind";
+  for (const e of noms) e.textContent = longs[document.documentElement.lang as "fr" | "en"];
   const commandes = [...document.querySelectorAll<HTMLElement>(".vue button, .vue .vents label, .lecon button")].filter((e) => e.getClientRects().length);
   const nom = (e: HTMLElement) => e.textContent!.trim() || e.ariaLabel!;
   const boites = commandes.map((e) => e.getBoundingClientRect());
@@ -33,7 +37,7 @@ const defauts = (page: Page) => page.evaluate(() => {
   const defilement = document.documentElement.scrollWidth - innerWidth;
   noms.forEach((e, i) => { e.textContent = lus[i]!; });
   return { dehors, dessus, defilement };
-});
+}, LE_PLUS_LONG);
 const AUCUN = { dehors: [], dessus: [], defilement: 0 };
 
 for (const taille of [[740, 360], [844, 390], [915, 412], [932, 430], [720, 450]] as const) {
@@ -73,7 +77,8 @@ for (const taille of [[320, 568], [360, 640], [360, 740]] as const) {
       await expect(page.locator(".bilan")).toContainText("Cost");
       expect(await haut()).toBe(depart);
     }
-    expect(await page.evaluate(() => { const s = document.querySelector(".scores")!; return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
+    // L'automate est tiré au sort : mesurer avec le nom le plus large.
+    expect(await page.evaluate(() => { const s = document.querySelector(".scores")!; s.querySelectorAll("tbody th")[1]!.firstChild!.textContent = "Cormorant"; return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
     await page.context().close();
   });
 }

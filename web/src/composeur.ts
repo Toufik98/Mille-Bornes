@@ -283,7 +283,7 @@ class Composeur {
   #montrerVents(): void {
     remplir(this.#vents, ...this.#s!.vue.offre.map((tuile, place) => el("label", { class: !tuile && "vide" },
       el("input", { type: "radio", name: "tuile", value: place, checked: place === this.#place, disabled: !tuile, onchange: () => { this.#place = place; this.#regler(); } }),
-      tuile && iconeTuile(tuile, this.#dir), el("span", {}, tuile ? this.#t.tuiles[tuile] : "—"))));
+      tuile && iconeTuile(tuile, this.#dir), el("span", {}, tuile ? this.#p.nomCourt[tuile] ?? this.#t.tuiles[tuile] : "—"))));
   }
 
   #tourner(de: number): void {

@@ -417,27 +417,55 @@ for (const [depart, hauteur] of [["Jouer", 740], ["Jouer", 640], ["Partie guidé
   });
 }
 
-test("partie guidée, 360 × 640 : l'explication, le plateau et les choix tiennent ensemble", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await page.goto("./");
-  await page.getByRole("button", { name: "Partie guidée" }).click();
-  for (const [pose, tours, ile] of [["1,0", 0, "3,0"], ["2,1", 2, "1,2"], [null, 0, ""]] as const) {
+// Une police de téléphone peut être plus large que celle du poste : `ecart` élargit chaque lettre.
+for (const langue of ["fr", "en"] as const) for (const ecart of [0, 0.06]) {
+  test(`partie guidée, 360 × 640, ${langue}${ecart ? ", police large" : ""} : l'explication, le plateau et les choix tiennent ensemble, sans bouger`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto(langue === "en" ? "en/" : "./");
+    await page.evaluate((e) => {
+      const feuille = new CSSStyleSheet();
+      feuille.replaceSync(`* { letter-spacing: ${e}em !important; }`);
+      document.adoptedStyleSheets = [feuille];
+    }, ecart);
+    await page.locator("#equipage").selectOption("hirondelle");
+    await page.getByRole("button", { name: langue === "en" ? "Guided game" : "Partie guidée" }).click();
     await monTour(page).waitFor();
-    await expect(page.locator(".lecon")).toBeVisible();
-    const v = await page.evaluate(() => {
-      const [lecon, plateau, choix, prise] = [".lecon", ".plateau2d", ".composeur", ".prise"].map((c) => document.querySelector(c)!.getBoundingClientRect());
-      return { haut: lecon!.top, sousLecon: plateau!.top - lecon!.bottom, cache: plateau!.bottom - choix!.top, bas: choix!.bottom - innerHeight, prise: prise!.width };
+    // Hauteurs du plateau et positions dans la page, relevées à chaque image pendant que la personne joue.
+    await page.evaluate(() => {
+      const releves = new Set<string>();
+      Object.assign(window, { releves });
+      const relever = () => {
+        if (document.querySelector(".composeur[data-actif=true]")) releves.add(`plateau ${Math.round(document.querySelector(".plateau")!.getBoundingClientRect().height)}, page ${Math.round(scrollY)}`);
+        requestAnimationFrame(relever);
+      };
+      relever();
     });
-    expect(v.haut).toBeGreaterThanOrEqual(0);
-    expect(v.sousLecon).toBeGreaterThanOrEqual(0);
-    expect(v.cache).toBeLessThanOrEqual(1);
-    expect(v.bas).toBeLessThanOrEqual(1);
-    expect(v.prise).toBeGreaterThanOrEqual(44);
-    if (!pose) break;
-    await jouerLeTourGuide(page, pose, tours, ile);
-    await expect(monTour(page)).toHaveCount(0);
-  }
-});
+    // Les quatre explications : deux leçons, la balise partagée, puis les autres vents.
+    for (const [pose, tours, ile] of [["1,0", 0, "3,0"], ["2,1", 2, "1,2"], [null, 0, ""], [null, 0, ""]] as const) {
+      await monTour(page).waitFor();
+      await expect(page.locator(".lecon")).toBeVisible();
+      const v = await page.evaluate(() => {
+        const [lecon, plateau, choix, prise] = [".lecon", ".plateau2d", ".composeur", ".prise"].map((c) => document.querySelector(c)!.getBoundingClientRect());
+        return { haut: lecon!.top, sousLecon: plateau!.top - lecon!.bottom, cache: plateau!.bottom - choix!.top, bas: choix!.bottom - innerHeight, prise: prise!.width };
+      });
+      expect(v.haut).toBeGreaterThanOrEqual(0);
+      expect(v.sousLecon).toBeGreaterThanOrEqual(0);
+      expect(v.cache).toBeLessThanOrEqual(1);
+      expect(v.bas).toBeLessThanOrEqual(1);
+      expect(v.prise).toBeGreaterThanOrEqual(44);
+      await page.locator(pose ? `.prise[data-case="${pose}"]` : ".prise.possible").first().click();
+      for (let i = 0; i < tours; i++) await page.locator(".tourner").nth(1).click();
+      await expect(valider(page)).toBeEnabled();
+      if (ile) {
+        await page.locator(`.prise[data-case="${ile}"]`).click();
+        await expect(page.locator(".bilan")).toContainText(/Coût|Cost/);
+      }
+      await valider(page).click();
+      await expect(monTour(page)).toHaveCount(0);
+    }
+    expect(await page.evaluate(() => [...(window as unknown as { releves: Set<string> }).releves])).toHaveLength(1);
+  });
+}
 
 test("partie guidée : la case à viser suit les gestes, et rester trois fois ne fait rien dire de faux", async ({ page }) => {
   await page.goto("./");

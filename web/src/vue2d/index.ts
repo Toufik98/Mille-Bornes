@@ -99,7 +99,6 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, langue, gestes) => {
   }
 
   function preparer(vue: Vue, siege: number | null, preparation: Preparation | null): void {
-    racine.classList.toggle("choix", !!preparation?.possibles.length);
     racine.dataset.etape = preparation?.etape ?? "";
     const possibles = preparation?.possibles ?? [];
     const cherchables = new Set(possibles.map((p) => cle(p.case)));

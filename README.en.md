@@ -30,6 +30,10 @@ See the diagram in [README.md](README.md). `/projects/rafalune/health` reports s
 [docs/api.md](docs/api.md) (in French) covers the game itself. The page (`web/src/`) is TypeScript without a framework;
 every board view follows the interface in `web/src/vue.ts`.
 
+## Known limit
+
+An unknown room code is only reported after you have chosen a crew.
+
 ## Two generations
 
 - **Rafalune** (`api/`, `web/`): the game in development, with its own rules.

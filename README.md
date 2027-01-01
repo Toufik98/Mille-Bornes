@@ -37,6 +37,10 @@ flowchart LR
 [docs/api.md](docs/api.md) décrit la partie. La page (`web/src/`) est en TypeScript, sans framework ; toute vue du
 plateau suit l'interface de `web/src/vue.ts`.
 
+## Limite connue
+
+Un code de salon inconnu n'est signalé qu'après le choix de l'équipage.
+
 ## Deux générations
 
 - **Rafalune** (`api/`, `web/`) : le jeu en développement, avec ses propres règles.

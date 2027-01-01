@@ -89,6 +89,11 @@ form button { display: block; margin-top: .5rem; }
 .ciel, .tuiles, .iles, .liaisons, .balises, .possibles, .trajet, .pions, .effets { pointer-events: none; }
 .icone-tuile { width: 2.5rem; height: 2.5rem; } .icone-equipage { width: 1.5rem; height: 1.5rem; flex: none; }
 
+/* --- Page Règles --- */
+.exemple-regles { margin: 1rem -1rem; } .exemple-regles .exemple { margin: 0; } .exemple-regles .exemple .plateau2d { max-height: 30rem; } .exemple-regles figcaption { padding: .4rem 1rem; color: var(--discret); font-size: .875rem; }
+.couts { margin: 1rem 0; overflow-x: auto; } .couts:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; } .couts caption { font-size: 1rem; } .couts :is(th, td) { padding: .4rem .25rem; } .couts tbody th { font-weight: 400; } .couts .icone-tuile { display: block; } .couts thead th { vertical-align: bottom; }
+@media (min-width: 45rem) { .exemple-regles { margin-inline: 0; } .exemple-regles .exemple { border-radius: 1rem; } .couts tbody th { width: 34%; } .couts .icone-tuile { display: inline-block; margin-right: .6rem; vertical-align: middle; } }
+
 /* --- Partie --- */
 .lecon p { margin: 0; line-height: 1.35; font-size: .9375rem; } .lecon { display: grid; gap: .25rem; padding: .35rem .75rem; } .lecon button { justify-self: start; padding-block: 0; }
 [data-ecran=partie] h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }

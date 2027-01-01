@@ -43,6 +43,54 @@ for page, phrases in {
     for phrase in phrases:
         assert phrase in texte, f"{page} devrait dire : {phrase}"
 PYTHON
+# Les nombres et l'exemple de la page Règles sont ceux du moteur.
+docker compose exec -T rafalune-api python - <<'PYTHON'
+import re
+from urllib.request import urlopen
+
+from app.moteur import appliquer, nouvelle, reglages_par_defaut, vue
+from app.moteur.plateau import COMPOSITION, COUT, INTERDIT, NB_TUILES, TYPES, coder
+
+r = reglages_par_defaut(2)
+assert r.beneficiaire == "presents" and len(set(r.energies)) == 1
+attendus = {f"tours-{n}": reglages_par_defaut(n).tours_par_joueur for n in (2, 3, 4)} | {
+    "energies": r.energies[0], "tuiles": NB_TUILES,
+    **{c: v for c, v in r.en_dict().items() if c not in ("energies", "beneficiaire", "tours_par_joueur")},
+    **{f"tuiles-{t}": n for t, n in COMPOSITION.items()},
+    "cout-sans": {*COUT[0]}.pop(),
+}
+# Coût d'une sortie selon l'écart au vent : 0 dans son sens, 3 à l'opposé. La fourche porte deux sens.
+for tuile, sorties in {"brise": (0, 1, 2, 3), "fourche": (0, 2, 3), "tourbillon": (0,)}.items():
+    for ecart, sortie in enumerate(sorties):
+        attendus[f"cout-{tuile}-{ecart}"] = COUT[coder(tuile, 0)][sortie]
+assert len({*COUT[0]}) == 1 and {*COUT[coder("tourbillon", 0)]} == {0}
+assert sorted(COUT[coder("fourche", 0)]) == [0, 0, 1, 1, 2, 2]
+
+
+def jouer(*coups):
+    """Carte de l'exemple, deux équipages au Port : points et élans après chaque coup, et coût de ses pas."""
+    poses, sac = [c[0] for c in coups], ["brise"] * 14 + ["fourche"] * 8 + ["tourbillon"] * 4
+    etat, etats = nouvelle("exemple", ["A", "B"], carte=1, ordre=[0, 1], sac=sac), []
+    for (case, sens), trajet in zip(poses, (c[1] for c in coups)):
+        etat, evenements = appliquer(etat, {"pose": {"place": 0, "dir": sens, "case": case}, "trajet": trajet})
+        etats.append([(j["score"]["total"], j["energie"]) for j in vue(etat)["joueurs"]] + [[e["cout"] for e in evenements if e["type"] == "pas"]])
+    return etats
+
+
+a1, _, a2, b2 = jouer(
+    (([1, 0], 0), [[1, 0], [2, 0], [3, 0]]), (([1, -1], 5), [[1, -1], [2, -2]]),
+    (([2, 1], 2), [[2, 1], [1, 2]]), (([2, -1], 1), [[2, -1], [2, 0], [3, 0]]))
+arret = jouer((([1, 0], 0), [[1, 0]]), (([-1, 0], 3), []), (([2, 1], 2), [[2, 0], [3, 0]]))[-1]
+exemple = {"exemple-1": a1[0][0], "elan-1": a1[0][1], "exemple-2": a2[0][0], "elan-2": a2[0][1],
+           "exemple-3": b2[0][0], "exemple-arret": arret[0][0],
+           **{f"pas-{i}": cout for i, cout in enumerate(a1[2] + a2[2], 1)}}
+assert TYPES == ("brise", "fourche", "tourbillon")
+for page, interdit in {"guide/": "interdit", "en/guide/": "not allowed"}.items():
+    texte = urlopen(f"http://proxy:8080/projects/rafalune/{page}").read().decode()
+    lus = dict(re.findall(r'data-regle="([^"]+)">([^<]+)<', texte))
+    voulus = {c: interdit if c.startswith("cout") and v == INTERDIT else str(v) for c, v in (attendus | exemple).items()}
+    assert lus == voulus, (page, {c: (lus.get(c), voulus.get(c)) for c in lus.keys() | voulus if lus.get(c) != voulus.get(c)})
+PYTHON
 # À travers le proxy, au chemin public : une partie solo survit à l'arrêt brutal du serveur.
 jouer() {
   docker compose exec -T rafalune-api python - "$@" <<'PYTHON'

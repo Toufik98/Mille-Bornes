@@ -288,6 +288,27 @@ test("mouvement réduit : arrivée directe ; sinon, plus rien ne bouge une fois 
   await expect(page.locator(".effets > *")).toHaveCount(0);
 });
 
+test("coup adverse, puis aperçu reçu : l'animation va jusqu'au bout, le coup suivant se prépare par-dessus", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie guidée" }).click();
+  await jouerSurLePlateau(page, (c) => c.click());
+  await expect(dire(page)).toContainText("Tour 3 ");
+  await expect(page.locator(".equipages li").first()).toHaveAttribute("aria-current", "true"); // le coup adverse est à l'écran
+  // Ce que deviennent les animations du coup adverse : finies, ou coupées.
+  const sort = page.evaluate(async () => {
+    const fins = await Promise.allSettled(document.getAnimations().map((a) => a.finished));
+    return fins.map((f) => f.status);
+  });
+  await page.locator('[data-case="2,1"]').click();
+  await expect(valider(page)).toBeEnabled(); // l'aperçu est arrivé
+  await expect(page.locator(".posee")).toBeVisible();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
+  const resultat = await sort;
+  expect(resultat.length).toBeGreaterThan(2);
+  expect(new Set(resultat)).toEqual(new Set(["fulfilled"]));
+  await expect(page.locator(".posee")).toBeVisible();
+});
+
 test("vue en relief : absente tant qu'elle n'est pas livrée, puis chargée à la demande, et retour à plat si elle abandonne", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Partie guidée" }).click();

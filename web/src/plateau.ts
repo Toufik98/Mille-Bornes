@@ -13,7 +13,8 @@ export interface Preparation {
 export interface Plateau {
   /** Montre cet état, sans animation. Appelée souvent : ne refaire que ce qui change. */
   montrer(situation: Situation, preparation: Preparation | null): void;
-  /** Anime ce qui vient de changer, juste après `montrer`. Un nouvel appel à `montrer` coupe court. */
+  /** Anime ce qui vient de changer, juste après `montrer`. Un appel à montrer avec un autre seq coupe court ;
+   *  avec le même seq, l'animation continue et la préparation s'affiche par-dessus. */
   animer(evenements: Evenement[]): void;
   detruire(): void;
 }

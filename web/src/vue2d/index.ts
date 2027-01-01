@@ -46,6 +46,7 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
   let animations: Animation[] = [];
   let pions: SVGGElement[] = [];
   let montree: Vue | null = null;
+  let seq: number | null = null;
   /** Dernière tuile posée, cerclée jusqu'au coup suivant. */
   let derniere: Case | null = null;
 
@@ -169,12 +170,13 @@ export const creerPlateau2d: FabriquePlateau = (conteneur, _langue, gestes) => {
 
   return {
     montrer(situation, preparation) {
-      // Composer un coup ne touche ni aux tuiles ni aux pions.
-      if (situation.vue !== montree) {
+      // Même seq, même plateau : seule la préparation change, et le coup en train de se jouer continue dessous.
+      if (situation.seq !== seq) {
+        seq = situation.seq;
         arreter();
-        if (situation.vue.numero !== montree?.numero) derniere = null;
+        derniere = null;
         dessiner(situation);
-      } else if (preparation?.pose) arreter();
+      }
       preparer(situation.vue, situation.siege, preparation);
     },
     animer,

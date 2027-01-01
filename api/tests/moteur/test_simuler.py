@@ -57,5 +57,16 @@ def test_reprise(tmp_path, capsys):
     assert bilan["parties"] == 4 and bilan["graines"] == "5-8"
 
 
+@pytest.mark.parametrize("nombre", [2, 3, 4])
+def test_temoin_sans_secret(nombre):
+    """Le témoin joue des coups permis et ignore l'ordre réel du sac."""
+    etat = simuler.nouvelle(simuler.graine(7), simuler.EQUIPAGES[:nombre])
+    for _ in range(3):
+        coup = simuler.temoin(etat)
+        autre = simuler.replace(etat, sac=etat.sac[::-1])
+        assert simuler.temoin(autre) == coup
+        etat, _ = simuler.appliquer(etat, coup)
+
+
 def test_marge_d_erreur():
     assert simuler.moyenne([0, 1] * 200) == pytest.approx((50, 4.906), abs=0.01)

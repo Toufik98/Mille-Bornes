@@ -180,18 +180,17 @@ LARGEUR_TEMOIN, NIVEAUX_TEMOIN = 20, 5
 def temoin(etat):
     """Joueur témoin : recherche en largeur de 20 sur 5 tours de jeu.
 
-    Réservé à la simulation. Ses propres tours (1er, 3e et 5e niveaux) gardent les
-    20 meilleures suites ; l'adversaire joue le coup de meilleure note. Il ne
-    connaît pas le sac : il en imagine un ordre, à partir du seul compte public.
+    Réservé à la simulation. Ses propres tours gardent les 20 meilleures suites ;
+    les adversaires jouent le coup de meilleure note. Il ne connaît pas le sac :
+    il en imagine un ordre, à partir du seul compte public.
     """
-    if len(etat.joueurs) != 2:
-        raise ValueError("le témoin ne joue qu'à deux")
     moi = etat.actif
     sac = sorted(etat.sac)
     for i in range(len(sac) - 1, 0, -1):
         j = tirage(etat.graine, "temoin", 100 * etat.joues + i, i + 1)
         sac[i], sac[j] = sac[j], sac[i]
     suites = [(replace(etat, sac=tuple(sac), graine="imaginée"), None)]
+    rangees = False
     for _ in range(NIVEAUX_TEMOIN):
         if suites[0][0].gagnants is not None:
             break
@@ -202,7 +201,7 @@ def temoin(etat):
                 reponse = automate.candidats(position, 1)[0][0]
                 suivant, _ = appliquer(courant, automate.en_coup(position, reponse))
                 reponses.append((suivant, premier))
-            suites = reponses
+            suites, rangees = reponses, False
             continue
         essais = []
         for rang, (courant, _) in enumerate(suites):
@@ -218,14 +217,18 @@ def temoin(etat):
             courant, premier = suites[rang]
             coup = automate.en_coup(position, c)
             prolongees.append((appliquer(courant, coup)[0], premier or coup))
-        suites = prolongees
-    # Les suites sont rangées par note, sauf si le dernier niveau est une réponse adverse.
+        suites, rangees = prolongees, True
+    if rangees and suites[0][0].gagnants is None:
+        return suites[0][1]
+
     def bilan(suite):
         fin, _ = suite
         totaux = [j["score"]["total"] for j in vue(fin)["joueurs"]]
         energie = 0 if fin.gagnants is not None else fin.joueurs[moi].energie
-        return 4 * (totaux[moi] - totaux[1 - moi]) + 2 * energie
-    return suites[0][1] if suites[0][0].actif == 1 - moi else max(suites, key=bilan)[1]
+        adverse = max(t for s, t in enumerate(totaux) if s != moi)
+        return 4 * (totaux[moi] - adverse) + 2 * energie
+
+    return max(suites, key=bilan)[1]
 
 
 STRATEGIES = {
@@ -309,6 +312,8 @@ def lister(cas, nom_reglages):
             resultat.append(("normal", "facile"))
         elif nom == "temoin":
             resultat.append(("temoin", "normal"))
+        elif nom in ("temoins3", "temoins4"):
+            resultat.append(("temoin",) * int(nom[-1]))
         elif nom == "temoins":
             resultat += [("temoin", "temoin"), ("temoin", "econome"), ("temoin", "pionnier")]
         elif nom == "variante":
@@ -432,7 +437,7 @@ def commande_bilan(options):
 
 
 def commande_durees(options):
-    """Durée d'un coup de Normal, et plus grand nombre de trajets rencontré."""
+    """Durée d'un coup (vue comprise), et plus grand nombre de trajets rencontré."""
     for nombre in (2, 3, 4):
         reelles, calcul, trajets = [], [], 0
         for numero in range(options.premier, options.premier + options.parties):
@@ -441,7 +446,7 @@ def commande_durees(options):
             )
             while etat.gagnants is None:
                 debut, debut_calcul = time.perf_counter(), time.process_time()
-                coup = automate.choisir(vue(etat), etat.reglages)
+                coup = decider(etat, options.role)[0]
                 reelles.append(time.perf_counter() - debut)
                 calcul.append(time.process_time() - debut_calcul)
                 siege = etat.actif
@@ -454,7 +459,7 @@ def commande_durees(options):
         reelles.sort()
         calcul.sort()
         print(json.dumps({
-            "joueurs": nombre, "coups": len(reelles),
+            "role": options.role, "joueurs": nombre, "coups": len(reelles),
             "reel ms (mediane, 95e, max)": [
                 round(1000 * reelles[int(len(reelles) * p)], 2) for p in (0.5, 0.95)
             ] + [round(1000 * reelles[-1], 2)],
@@ -472,7 +477,7 @@ def principal():
     c = commandes.add_parser("jouer", help="joue ou reprend des parties")
     c.add_argument("--dossier", required=True)
     c.add_argument("--reglages", default="actuel", help="noms séparés par des virgules")
-    c.add_argument("--cas", default="places", help="places, places2 à 4, faciles2 à 4, varies2 à 4, niveaux, variante, temoin, temoins, strategies")
+    c.add_argument("--cas", default="places", help="places, places2 à 4, faciles2 à 4, varies2 à 4, niveaux, variante, temoin, temoins, temoins3, temoins4, strategies")
     c.add_argument("--parties", type=int, default=400)
     c.add_argument("--premier", type=int, default=0, help="première graine")
     c.add_argument("--duree", type=int, default=480, help="secondes, au plus")
@@ -485,6 +490,7 @@ def principal():
     c.add_argument("--reglages", default="actuel")
     c.add_argument("--parties", type=int, default=100)
     c.add_argument("--premier", type=int, default=0)
+    c.add_argument("--role", default="normal", help="normal, facile, temoin ou une stratégie")
     c.add_argument("--trajets", action="store_true", help="compte aussi les trajets (lent)")
     c.set_defaults(fonction=commande_durees)
     options = analyseur.parse_args()

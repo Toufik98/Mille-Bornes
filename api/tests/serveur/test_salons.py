@@ -84,7 +84,7 @@ def test_solo_en_un_appel(serveur, niveau):
         if a.a_moi:
             a.jouer()
     origines = serveur.lire("SELECT origine, count(*) FROM coups GROUP BY origine ORDER BY origine")
-    assert origines == [("automate", 12), ("joueur", 12)]
+    assert origines == [("automate", 8), ("joueur", 8)]
     assert serveur.http.get(f"/api/v1/relectures/{etat['relecture']}").status_code == 200
 
 

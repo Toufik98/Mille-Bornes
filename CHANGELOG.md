@@ -1,6 +1,7 @@
 # Changements
 
 ## Non publié
+- À deux, 8 tours chacun au lieu de 12 : entre automates, les 8 îles étaient toutes balisées avant la fin. Les parties déjà commencées gardent leur longueur.
 - Version de 2023 rangée dans `ancien/`.
 - Plateau en 2D : un vent, une case, une destination, puis « Valider », à la souris, au doigt ou au clavier. Coût, élan restant et points sont annoncés avant de valider ; tout s'annule.
 - Premier écran : un coup d'exemple joué sur le plateau, et un tour expliqué en trois lignes.

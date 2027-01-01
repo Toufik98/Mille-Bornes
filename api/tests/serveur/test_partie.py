@@ -32,7 +32,7 @@ def test_partie_entiere_a_deux(serveur):
     while clients[0].etat["vue"]["fin"] is None:
         tour(clients)
     a, b = clients
-    assert a.etat["seq"] == b.etat["seq"] == 24
+    assert a.etat["seq"] == b.etat["seq"] == 16
     assert a.etat["vue"] == b.etat["vue"]
     assert a.etat["echeance"] is None
     etat, cherches = secrets_de(serveur, code)
@@ -40,7 +40,7 @@ def test_partie_entiere_a_deux(serveur):
     # Ni graine, ni empreinte, ni ordre du sac dans les octets reçus avant la fin.
     for client in clients:
         *avant, dernier = client.recus
-        assert len(avant) > 23
+        assert len(avant) > 15
         assert not [s for s in cherches for texte in avant if s in texte]
         assert cherches[0] in dernier  # la recherche sait trouver la graine
         for message in map(json.loads, avant):
@@ -56,7 +56,7 @@ def test_partie_entiere_a_deux(serveur):
     rejouee = relecture.json()
     assert rejouee["empreinte"] == empreinte(etat)
     assert serveur.lire("SELECT empreinte FROM salons") == [(empreinte(etat),)]
-    assert len(rejouee["etapes"]) == 24
+    assert len(rejouee["etapes"]) == 16
     assert rejouee["etapes"][-1]["vue"] == a.etat["vue"]
     assert not [j for j in [code, *jetons] if j in relecture.text]
     a.jouer({"pose": {"place": 0, "dir": 0, "case": [1, 0]}, "trajet": []})
@@ -320,6 +320,35 @@ def test_partie_d_anciennes_regles(serveur):
     page.envoyer(type="entrer", jeton=jetons_en_cours[0])
     assert page.recevoir()["code"] == "partie_illisible"
     assert page.fermeture() == 1008
+
+
+def test_partie_d_une_ancienne_longueur(serveur):
+    """Commencée à 12 tours chacun, une partie les garde : en jeu, après un redémarrage et à la relecture."""
+    code, jetons = serveur.salon()
+    serveur.tuer()
+    base = serveur.base()
+    base.execute("UPDATE salons SET reglages = json_set(reglages, '$.tours_par_joueur', 12)")
+    base.close()
+    serveur.demarrer()
+    clients = entrer(serveur, code, jetons)
+    for _ in range(18):  # plus que les 16 tours d'une partie d'aujourd'hui
+        tour(clients)
+    avant = clients[0].etat["vue"]
+    assert avant["fin"] is None
+
+    serveur.tuer()
+    serveur.demarrer()
+    clients = entrer(serveur, code, jetons)
+    assert clients[0].etat["vue"] == avant
+    assert clients[0].etat["regles"]["tours_par_joueur"] == 12
+    while clients[0].etat["vue"]["fin"] is None:
+        tour(clients)
+    assert clients[0].etat["seq"] == 24
+
+    rejouee = serveur.http.get(f"/api/v1/relectures/{clients[0].etat['relecture']}").json()
+    assert rejouee["regles"]["tours_par_joueur"] == 12
+    assert len(rejouee["etapes"]) == 24
+    assert rejouee["etapes"][-1]["vue"] == clients[0].etat["vue"]
 
 
 def test_relecture_absente_avant_la_fin(serveur):

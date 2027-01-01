@@ -70,7 +70,7 @@ siège change. Il contient toujours la vue entière : la page peut oublier l'ét
 |---|---|
 | `seq` | Nombre de coups joués. |
 | `siege` | Siège de qui reçoit le message : sa place dans l'ordre de jeu, tirée au lancement. |
-| `regles` | Version des règles et nombres de la partie. |
+| `regles` | Version des règles et nombres de la partie, dont `tours_par_joueur` : 8 à deux ou trois, 6 à quatre. |
 | `origine` | `joueur`, `defaut` ou `automate` ; `null` si aucun coup n'a été joué. |
 | `evenements` | Ce que ce coup a changé, dans l'ordre, pour l'animer. |
 | `vue` | Tout ce qui est public, identique pour tous. |
@@ -116,6 +116,9 @@ s'arrête ; elle reprend, avec 60 s entières, au premier retour, même après u
 Chaque partie garde la version des règles avec laquelle elle a commencé, et le serveur ne connaît que la version
 courante. Un changement ferme donc les parties en cours et rend les anciennes relectures illisibles : les deux
 répondent `partie_illisible`.
+
+Les nombres (tours, énergies, points) sont gardés avec chaque partie : les changer ne change pas la version. Une partie
+commencée à 12 tours chacun se finit et se revoit à 12 tours.
 
 ## Limites
 

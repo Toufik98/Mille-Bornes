@@ -161,13 +161,14 @@ def test_balise_a_trois_joueurs():
 def test_fin_apres_le_dernier_tour():
     for n in range(6):
         depart, journal, etats = partie_au_hasard(n)
-        assert len(journal) == {2: 24, 3: 24, 4: 24}[len(depart.joueurs)]
+        assert len(journal) == {2: 16, 3: 24, 4: 24}[len(depart.joueurs)]
         assert all(e.gagnants is None for e in etats[:-1])
         derniere = vue(etats[-1])
         assert derniere["actif"] is None and derniere["poses"] == []
         assert derniere["fin"]["graine"] == depart.graine
-        assert derniere["sac"] == {"brise": 0, "fourche": 0, "tourbillon": 0}
-        assert sum(t is not None for t in derniere["offre"]) == 2
+        visibles = sum(t is not None for t in derniere["offre"])
+        assert sum(derniere["sac"].values()) + visibles == 26 - len(journal)
+        assert visibles == (3 if len(depart.joueurs) == 2 else 2)
 
 
 def _finir(*joueurs):
@@ -221,7 +222,7 @@ def test_mille_parties_rejouees():
 
 def test_empreinte_stable():
     """Valeur figée : un changement de règle ou de format doit être volontaire."""
-    etat = partie_carte_1()
+    etat = partie_carte_1(reglages=Reglages(12))
     for joue in COUPS_EXEMPLE:
         etat, _ = appliquer(etat, joue)
     assert empreinte(etat) == EMPREINTE_EXEMPLE

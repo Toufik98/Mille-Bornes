@@ -6,7 +6,7 @@ from .plateau import NB_TUILES
 
 PRESENTS = "presents"
 ARRIVANT = "arrivant"
-TOURS = {2: 12, 3: 8, 4: 6}
+TOURS = {2: 8, 3: 8, 4: 6}
 
 
 @dataclass(frozen=True, slots=True)

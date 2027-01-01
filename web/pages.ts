@@ -12,34 +12,37 @@ const ADRESSES = {
   methode: { fr: "methode/", en: "en/method/" },
 } as const;
 type Nom = keyof typeof ADRESSES;
+/** Page servie avec le statut 404 : elle n'a pas d'adresse à elle. */
+type NomOuAbsente = Nom | "absente";
 
 const MENU: Record<Langue, Record<Nom, string>> = {
   fr: { jeu: "Jouer", guide: "Règles", methode: "Méthode" },
   en: { jeu: "Play", guide: "Rules", methode: "Method" },
 };
 
-function page(nom: Nom, langue: Langue, titre: string, resume: string, contenu: string, tete = ""): string {
+function page(nom: NomOuAbsente, langue: Langue, titre: string, resume: string, contenu: string, tete = ""): string {
   const autre: Langue = langue === "fr" ? "en" : "fr";
+  const adresses = ADRESSES[nom === "absente" ? "jeu" : nom];
   const lien = (n: Nom) => `<a href="${ADRESSES[n][langue] || "./"}"${n === nom ? ' aria-current="page"' : ""}>${MENU[langue][n]}</a>`;
   return `<!doctype html>
 <html lang="${langue}">
 <head>
   <meta charset="utf-8">
-  <!-- Les liens et appels relatifs partent d'ici, y compris depuis un lien profond. -->
+  <!-- Les liens et appels relatifs partent d'ici, y compris depuis la page 404. -->
   <base href="${RACINE}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${titre}</title>
   <meta name="description" content="${resume}">
-  <link rel="canonical" href="${SITE}${RACINE}${ADRESSES[nom][langue]}">
-  <link rel="alternate" hreflang="fr" href="${SITE}${RACINE}${ADRESSES[nom].fr}">
-  <link rel="alternate" hreflang="en" href="${SITE}${RACINE}${ADRESSES[nom].en}">
-  <link rel="icon" href="icone.svg" type="image/svg+xml">
+${nom === "absente" ? "" : `  <link rel="canonical" href="${SITE}${RACINE}${adresses[langue]}">
+  <link rel="alternate" hreflang="fr" href="${SITE}${RACINE}${adresses.fr}">
+  <link rel="alternate" hreflang="en" href="${SITE}${RACINE}${adresses.en}">
+`}  <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 ${tete}</head>
 <body>
   <header>
     <nav aria-label="${NOM}">${lien("jeu")} ${lien("guide")} ${lien("methode")}</nav>
-    <a href="${ADRESSES[nom][autre] || "./"}" hreflang="${autre}" lang="${autre}">${autre === "fr" ? "Français" : "English"}</a>
+    <a href="${adresses[autre] || "./"}" hreflang="${autre}" lang="${autre}">${autre === "fr" ? "Français" : "English"}</a>
   </header>
   <main>
 ${contenu}
@@ -52,12 +55,26 @@ ${contenu}
 const paragraphes = (lignes: string[]) => lignes.map((l) => (l.startsWith("<") ? l : `<p>${l}</p>`)).map((l) => `    ${l}`).join("\n");
 
 export function jeu(langue: Langue, modules: string[]): string {
-  const [resume, attente, sans] = langue === "fr"
-    ? ["Posez des vents, reliez les îles. Un jeu de plateau au tour par tour, seul ou de 2 à 4 joueurs, sans compte.", "Chargement…", `${NOM} a besoin de JavaScript.`]
-    : ["Place winds, link islands. A turn-based board game, alone or with 2 to 4 players, no account needed.", "Loading…", `${NOM} needs JavaScript.`];
-  const tete = modules.map((m) => `  <link rel="modulepreload" href="app/${m}">\n`).join("") + '  <script type="module" src="app/main.js"></script>\n';
-  return page("jeu", langue, NOM, resume!, `    <h1>${NOM}</h1>\n    <p>${attente}</p>\n    <noscript><p>${sans}</p></noscript>`, tete);
+  const [resume, attente, sans, echec, recharger] = langue === "fr"
+    ? ["Posez des vents, reliez les îles. Un jeu de plateau au tour par tour, seul ou de 2 à 4 joueurs, sans compte.", "Chargement…", `${NOM} a besoin de JavaScript.`,
+      "Le jeu n'a pas fini de se charger. Vérifiez votre connexion, puis rechargez la page.", "Recharger"]
+    : ["Place winds, link islands. A turn-based board game, alone or with 2 to 4 players, no account needed.", "Loading…", `${NOM} needs JavaScript.`,
+      "The game has not finished loading. Check your connection, then reload the page.", "Reload"];
+  // secours.js d'abord : il doit être prêt avant qu'un module puisse échouer.
+  const tete = '  <script src="secours.js"></script>\n' + modules.map((m) => `  <link rel="modulepreload" href="app/${m}">\n`).join("") + '  <script type="module" src="app/main.js"></script>\n';
+  return page("jeu", langue, NOM, resume!, `    <h1>${NOM}</h1>
+    <p id="attente">${attente}</p>
+    <div id="secours" hidden><p class="alerte" role="alert">${echec}</p><button type="button" class="principal">${recharger}</button></div>
+    <noscript><p>${sans}</p></noscript>`, tete);
 }
+
+export const absente = (langue: Langue): string => langue === "fr"
+  ? page("absente", "fr", `Page introuvable · ${NOM}`, "Cette adresse n'existe pas.", paragraphes([
+    "<h1>Page introuvable</h1>", "Cette adresse n'existe pas.", `<p><a class="bouton" href="./">Aller à l'accueil</a></p>`,
+  ]))
+  : page("absente", "en", `Page not found · ${NOM}`, "This address does not exist.", paragraphes([
+    "<h1>Page not found</h1>", "This address does not exist.", `<p><a class="bouton" href="en/">Go to the home page</a></p>`,
+  ]));
 
 export const guide = (langue: Langue): string => langue === "fr"
   ? page("guide", "fr", `Règles de ${NOM}`, `Les règles de ${NOM} en une page : poser un vent, puis se déplacer ou attendre.`, paragraphes([
@@ -91,7 +108,7 @@ export const methode = (langue: Langue): string => langue === "fr"
     "<h2>Hasard vérifiable</h2>", "Le serveur tire une graine secrète au lancement. La carte, l'ordre de jeu et l'ordre des tuiles en découlent. Elle est révélée à la fin : la relecture rejoue toute la partie à partir d'elle et n'est montrée que si le résultat est identique.",
     "<h2>Un seul arbitre</h2>", "Le serveur juge chaque coup ; la page ne fait qu'afficher ce qu'il envoie. Un coup est enregistré avant d'être montré : une coupure ne fait pas perdre un coup déjà vu.",
     "<h2>Automate</h2>", "Il compare des coups possibles à partir de ce que tout le monde voit. Il ne connaît ni la graine ni la prochaine tuile. Ce n'est pas une intelligence artificielle entraînée.",
-    "<h2>Données</h2>", "Aucun compte, aucun nom libre, aucun outil de mesure d'audience. Votre navigateur garde un jeton qui prouve votre place. Votre adresse sert seulement à limiter les abus ; elle n'est jamais enregistrée. Une partie finie est effacée à la date indiquée dans sa relecture.",
+    "<h2>Données</h2>", "Aucun compte, aucun nom libre, aucun outil de mesure d'audience. Votre navigateur garde un jeton, qui prouve votre place, et les codes de vos derniers salons. Le jeu lit votre adresse seulement pour limiter les abus. Il ne l'enregistre pas ; le serveur web peut la noter dans son journal en cas de panne ou de connexion coupée. Une partie finie est effacée du jeu à partir de la date indiquée dans sa relecture ; elle reste encore environ deux semaines dans les sauvegardes.",
     "<h2>Limite</h2>", "Si les règles changent, les parties en cours sont fermées et les anciennes relectures ne s'ouvrent plus.",
   ]))
   : page("methode", "en", `How ${NOM} works`, `How ${NOM} draws at random, judges moves and keeps games.`, paragraphes([
@@ -99,6 +116,6 @@ export const methode = (langue: Langue): string => langue === "fr"
     "<h2>Randomness you can check</h2>", "The server draws a secret seed when the game starts. The map, the playing order and the order of the tiles all come from it. It is revealed at the end: the replay plays the whole game again from it, and is only shown if the result is identical.",
     "<h2>One referee</h2>", "The server judges every move; the page only shows what it sends. A move is saved before it is shown: losing the connection never loses a move you have seen.",
     "<h2>Computer player</h2>", "It compares possible moves using only what everyone can see. It knows neither the seed nor the next tile. It is not a trained artificial intelligence.",
-    "<h2>Data</h2>", "No account, no free-text name, no audience tracking. Your browser keeps a token that proves your seat. Your address is only used to limit abuse and is never stored. A finished game is deleted on the date shown in its replay.",
+    "<h2>Data</h2>", "No account, no free-text name, no audience tracking. Your browser keeps a token, which proves your seat, and the codes of your latest rooms. The game reads your address only to limit abuse. It does not store it; the web server may write it to its log when something fails or a connection is cut. A finished game is removed from the game on or after the date shown in its replay; it stays in the backups for about two more weeks.",
     "<h2>Limit</h2>", "If the rules change, games in progress are closed and older replays no longer open.",
   ]));

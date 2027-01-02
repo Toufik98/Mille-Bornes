@@ -1,72 +1,51 @@
-# Mille Bornes Game
+# Rafalune
 
-A modern implementation of the classic card game, Mille Bornes. This project utilizes Angular for the frontend and Python for the backend, with data storage in SQLite.
+[English](README.en.md)
 
-# Game Outline:
+Jeu de plateau au tour par tour, dans le navigateur, seul ou de 2 à 4 joueurs.
 
-1. **Players**: Typically, two players or two pairs of players.
-2. **Cards**: 106 cards comprising Distance, Hazard, Remedy, Safety, and Speed Limit cards.
-3. **Objective**: Players aim to be the first to travel 1000 miles (the game's name means a "thousand milestones" in French).
+Jouer : https://tferhat.com/projects/rafalune/
 
-## Table of Contents
+## Démarrer
 
-1. [Features](#features)
-2. [Getting Started](#getting-started)
-3. [Project Structure](#project-structure)
-4. [Contributing](#contributing)
-5. [License](#license)
+Prérequis : Docker avec Compose.
 
-## Features
-
-- 🚗 Classic Mille Bornes gameplay.
-- 🖥️ Intuitive and modern user interface.
-- 📊 Persistent game stats stored in SQLite.
-- 🌍 Multiplayer support through web services.
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js and npm for frontend development.
-- Python 3.x for backend development.
-
-### Installation
-
-1. **Frontend**:
-  ```bash
-  cd frontend
-  npm install
-  ng serve
-  ```
-  Open `http://localhost:4200` in your browser.
-
-2. **Backend**:
-  ```bash
-  cd backend
-  pip install -r requirements.txt
-  python main.py
-  ```
-
-### Database Setup
-
-Navigate to the `backend/db` directory and run the `db_setup.py` script:
-
-```bash
-cd backend/db
-python db_setup.py
+```sh
+cp .env.example .env
+docker compose up -d --build --wait
 ```
 
-This will initialize the SQLite database with the necessary tables.
+Ouvrir http://localhost:8080/projects/rafalune/. Arrêter : `docker compose down`, avec `--volumes` pour effacer aussi
+les parties. En cas de problème : `docker compose ps`, puis `docker compose logs`.
 
-## Project Structure
+## Tester
 
-- `/frontend/mille-bornes` - Contains all frontend code, based on Angular.
- - `/src/app/` - Angular components, services, models, etc.
- - `/src/assets/` - Images, fonts, and other static assets.
+`./test.sh` construit les images, lance leurs tests puis essaie une copie de l'ensemble, sans toucher à l'instance
+lancée ni à ses données. `E2E=1 ./test.sh` y ajoute les essais de navigateur, dans Chromium, après `npm ci` et
+`npx playwright install chromium` dans `web/`. `./scan.sh` cherche ensuite des secrets et des failles connues. La CI
+lance tout.
 
-- `/backend/` - Contains all backend Python code.
- - `/mille_bornes/` - Core game logic.
- - `/db/` - Database setup script and SQLite3 database file.
- - `/services/` - Web services and API routes.
+## Architecture
 
-For more details, refer to the [folder structure guide](#).
+```mermaid
+flowchart LR
+  V[Navigateur] --> P[Caddy]
+  P -->|/projects/rafalune/| W[rafalune-web : page]
+  P -->|/projects/rafalune/api/, WebSocket compris| A[rafalune-api : FastAPI, un seul processus]
+  A --> D[(parties : SQLite)]
+```
+
+`/projects/rafalune/health` donne l'état et la version, `/projects/rafalune/api/openapi.json` le schéma de l'API ;
+[docs/api.md](docs/api.md) décrit la partie. La page (`web/src/`) est en TypeScript, sans framework ; toute vue du
+plateau suit l'interface de `web/src/vue.ts`.
+
+## Limite connue
+
+Un code de salon inconnu n'est signalé qu'après le choix de l'équipage.
+
+## Deux générations
+
+- **Rafalune** (`api/`, `web/`) : le jeu actuel, avec ses propres règles.
+- **Mille Bornes, 2023** (`ancien/`) : une ébauche, gardée telle quelle. Ses routes répondent un message fixe et la page
+  n'a qu'un bouton : le jeu n'y est pas programmé, même si [son README](ancien/README.md) l'annonce. Rafalune n'en
+  reprend rien.

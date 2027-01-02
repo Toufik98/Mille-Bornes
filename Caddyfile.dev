@@ -1,0 +1,34 @@
+:8080 {
+	# rafalune
+	redir /projects/rafalune /projects/rafalune/{?query} permanent
+	handle /projects/rafalune/* {
+		uri strip_prefix /projects/rafalune
+		@corps not method CONNECT
+		request_body @corps {
+			max_size 64KB
+		}
+		reverse_proxy rafalune-web:8080 {
+			stream_close_delay 10m
+		}
+	}
+	handle /projects/rafalune/api/* {
+		uri strip_prefix /projects/rafalune
+		@corps not method CONNECT
+		request_body @corps {
+			max_size 64KB
+		}
+		reverse_proxy rafalune-api:8000 {
+			stream_close_delay 10m
+		}
+	}
+	handle /projects/rafalune/health {
+		uri strip_prefix /projects/rafalune
+		@corps not method CONNECT
+		request_body @corps {
+			max_size 64KB
+		}
+		reverse_proxy rafalune-api:8000 {
+			stream_close_delay 10m
+		}
+	}
+}

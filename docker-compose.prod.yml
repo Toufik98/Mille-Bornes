@@ -1,0 +1,54 @@
+# Production. Contrôlé par le serveur : seules les clés admises par nginx-infra passent.
+# Les noms de services et de conteneurs commencent par le slug, car edge est partagé.
+services:
+  rafalune-web:
+    image: ghcr.io/toufik98/rafalune-web:${TAG:?}
+    container_name: rafalune-web
+    restart: unless-stopped
+    environment:
+      - APP_VERSION=${TAG:?}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    cpus: 0.5
+    mem_limit: 64m
+    pids_limit: 100
+    logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  rafalune-api:
+    image: ghcr.io/toufik98/rafalune-api:${TAG:?}
+    container_name: rafalune-api
+    # Un seul conteneur et un seul processus : les parties en cours sont en mémoire.
+    restart: unless-stopped
+    environment:
+      - APP_VERSION=${TAG:?}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    cpus: 1
+    mem_limit: 256m
+    pids_limit: 200
+    # Journal des parties (SQLite), sauvegardé chaque nuit.
+    volumes: ['parties:/data']
+    logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
+    networks: [default, edge]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 6
+
+volumes:
+  parties:
+
+networks:
+  edge:
+    external: true

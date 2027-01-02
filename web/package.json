@@ -1,0 +1,22 @@
+{
+  "name": "rafalune-web",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "check": "tsc",
+    "test": "node --test 'tests/*.test.ts'",
+    "build": "tsc -p tsconfig.build.json --outDir dist/app && esbuild src/vue3d/index.ts --bundle --minify --format=esm --outfile=dist/app/vue3d/index.js && node build.ts",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "26.6.12",
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

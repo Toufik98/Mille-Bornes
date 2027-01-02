@@ -1,0 +1,35 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+	header {
+		Cache-Control no-cache
+		# Rien ne vient d'un autre site, et le navigateur ne peut rien envoyer ailleurs.
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
+	}
+
+	handle /health {
+		header Content-Type application/json
+		respond `{"status":"ok","version":"{$APP_VERSION:dev}","data":null}`
+	}
+	# Les seules adresses sont les pages construites et leurs fichiers ; salon et relecture sont des paramètres.
+	handle {
+		try_files {path} {path}/index.html
+		file_server
+	}
+
+	handle_errors 404 {
+		@anglais path /en /en/*
+		rewrite @anglais /en/404.html
+		@autre not path /en /en/*
+		rewrite @autre /404.html
+		file_server {
+			status 404
+		}
+	}
+}
